@@ -153,8 +153,16 @@ app.post('/admin/api/delete', requireAuth, express.json(), async (req, res) => {
   }
 });
 
+// --- VALTHR REVEAL (client delivery + /admin/reveal) ---
+require('./lib/reveal').mount(app);
+
 // --- Static site ---
-app.use(express.static(__dirname, { extensions: ['html'] }));
+// The static root is the repo folder, so keep server code, dependencies,
+// build files and every dot-path (.git, .data with the REVEAL database) out of
+// it. express.static on its own only checks the last path segment for dots.
+const PRIVATE_PATHS = /(^|\/)\.|^\/(lib|scripts|node_modules)(\/|$)|^\/(server\.js|package(-lock)?\.json|Dockerfile)$/i;
+app.use((req, res, next) => (PRIVATE_PATHS.test(req.path) ? res.status(404).sendFile(path.join(__dirname, '404.html')) : next()));
+app.use(express.static(__dirname, { extensions: ['html'], dotfiles: 'deny' }));
 
 // --- Custom 404 ---
 app.use((req, res) => {

@@ -1,0 +1,710 @@
+/* VALTHR REVEAL — admin single-page app. Vanilla JS, no build step. */
+(function () {
+  'use strict';
+  const app = document.getElementById('ad-app');
+  const BASE = '/admin/reveal';
+  let META = null;
+
+  // ------------------------------------------------------------ helpers
+  const h = (tag, attrs, ...kids) => {
+    const el = document.createElement(tag);
+    if (attrs) for (const k in attrs) {
+      const v = attrs[k];
+      if (v == null || v === false) continue;
+      if (k === 'class') el.className = v;
+      else if (k === 'style' && typeof v === 'object') Object.assign(el.style, v);
+      else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+      else if (k === 'html') el.innerHTML = v;
+      else if (k === 'value') el.value = v;
+      else if (k === 'checked') el.checked = !!v;
+      else el.setAttribute(k, v === true ? '' : v);
+    }
+    for (const kid of kids.flat()) if (kid != null && kid !== false) el.append(kid.nodeType ? kid : document.createTextNode(kid));
+    return el;
+  };
+  async function api(path, opts = {}) {
+    const init = { method: opts.method || 'GET', headers: { 'x-reveal': '1' }, credentials: 'same-origin' };
+    if (opts.body !== undefined) {
+      if (opts.body instanceof FormData) init.body = opts.body;
+      else { init.headers['Content-Type'] = 'application/json'; init.body = JSON.stringify(opts.body); }
+    }
+    const r = await fetch(`${BASE}/api${path}`, init);
+    if (r.status === 401) { location.href = `${BASE}/login`; throw new Error('signed out'); }
+    const data = r.headers.get('content-type')?.includes('json') ? await r.json() : null;
+    if (!r.ok) throw new Error((data && data.error) || `Request failed (${r.status})`);
+    return data;
+  }
+  function toast(msg, err) {
+    document.querySelectorAll('.ad-toast').forEach((t) => t.remove());
+    const t = h('div', { class: `ad-toast${err ? ' is-err' : ''}`, role: 'status' }, msg);
+    document.body.append(t);
+    setTimeout(() => t.remove(), err ? 5000 : 2400);
+  }
+  const fmtBytes = (b) => !b ? '—' : b > 1e9 ? `${(b / 1e9).toFixed(2)} GB` : b > 1e6 ? `${(b / 1e6).toFixed(1)} MB` : `${Math.round(b / 1e3)} KB`;
+  const fmtDate = (t) => t ? new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
+  const nav = (path) => { history.pushState(null, '', BASE + path); route(); };
+  const link = (path, attrs, ...kids) => h('a', Object.assign({ href: BASE + path, onclick: (e) => { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); nav(path); } }, attrs), ...kids);
+  const copy = (text) => navigator.clipboard.writeText(text).then(() => toast('Copied'));
+  const field = (label, input, { cls = '', hint } = {}) => h('div', { class: `ad-field ${cls}` }, h('label', null, label), input, hint ? h('small', null, hint) : null);
+  const check = (label, checked, onchange) => h('label', { class: 'ad-check' }, h('input', { type: 'checkbox', checked, onchange: (e) => onchange(e.target.checked) }), label);
+
+  function topbar() {
+    return h('header', { class: 'ad-top' },
+      link('/', null, h('img', { src: '/assets/logo.jpg', alt: 'VALTHR' })),
+      h('span', { class: 'ad-eyebrow' }, 'REVEAL'),
+      h('span', { class: 'sp' }),
+      h('a', { class: 'ad-btn ad-btn--sm', href: '/', target: '_blank' }, 'valthr.com'),
+      h('form', { method: 'post', action: `${BASE}/logout` }, h('button', { class: 'ad-btn ad-btn--sm' }, 'Sign out')));
+  }
+
+  // ------------------------------------------------------------- router
+  window.addEventListener('popstate', route);
+  async function route() {
+    if (!META) META = await api('/meta');
+    const path = location.pathname.replace(BASE, '') || '/';
+    const m = path.match(/^\/c\/([^/]+)(?:\/([a-z]+))?/);
+    stopPolling();
+    if (m) return collectionView(m[1], m[2] || 'photos');
+    return listView();
+  }
+
+  // ======================================================== LIST
+  async function listView() {
+    const showArchived = new URLSearchParams(location.search).has('archived');
+    const list = await api(`/collections${showArchived ? '?archived=1' : ''}`);
+    app.innerHTML = '';
+    app.append(topbar());
+    const wrap = h('main', { class: 'ad-wrap' });
+    app.append(wrap);
+
+    let tpl = 'gameday';
+    const title = h('input', { class: 'ad-input', placeholder: 'e.g. Keflavík — Tindastóll', 'aria-label': 'Title', required: true });
+    const tpls = h('div', { class: 'ad-new' }, META.templates.map((t) => h('button', {
+      type: 'button', class: 'ad-tpl', 'aria-pressed': String(t.id === tpl),
+      onclick: (e) => { tpl = t.id; tpls.querySelectorAll('.ad-tpl').forEach((b) => b.setAttribute('aria-pressed', String(b === e.currentTarget))); },
+    }, h('b', null, t.name), h('span', null, t.tagline))));
+    const form = h('form', { class: 'ad-newform', onsubmit: async (e) => {
+      e.preventDefault();
+      if (!title.value.trim()) return title.focus();
+      const c = await api('/collections', { method: 'POST', body: { title: title.value.trim(), template: tpl } });
+      nav(`/c/${c.id}/photos`);
+    } },
+    h('div', { class: 'ad-head' }, h('div', null, h('p', { class: 'ad-eyebrow' }, 'Step 1'), h('h1', { class: 'ad-h1' }, 'New collection'))),
+    h('div', { style: { display: 'flex', gap: '8px', maxWidth: '720px' } }, title, h('button', { class: 'ad-btn ad-btn--solid' }, 'Create and upload')),
+    tpls);
+    wrap.append(form);
+
+    wrap.append(h('div', { class: 'ad-head', style: { marginTop: '40px' } },
+      h('h2', { class: 'ad-h1' }, showArchived ? 'All collections' : 'Collections'),
+      h('a', { class: 'ad-btn ad-btn--sm', href: showArchived ? BASE : `${BASE}?archived=1` }, showArchived ? 'Hide archived' : 'Show archived')));
+    if (!list.length) wrap.append(h('p', { class: 'ad-muted' }, 'No collections yet.'));
+    const l = h('div', { class: 'ad-list' });
+    for (const c of list) {
+      const tName = (META.templates.find((t) => t.id === c.template) || {}).name;
+      l.append(link(`/c/${c.id}/photos`, { class: 'ad-item' },
+        c.cover ? h('img', { src: c.cover, alt: '', loading: 'lazy' }) : h('span', { class: 'ph' }),
+        h('div', null, h('div', { class: 'ad-item__t' }, c.title), h('small', null, [tName, c.client_name, c.event_date].filter(Boolean).join(' · '))),
+        h('span', { class: `ad-status ad-status--${c.status}` }, c.status),
+        h('span', null, `${c.photo_count} photos`),
+        h('span', { class: 'ad-muted' }, `${c.visits} visits`),
+        h('span', { class: 'ad-muted' }, fmtBytes(c.bytes))));
+    }
+    wrap.append(l);
+    title.focus();
+  }
+
+  // ==================================================== COLLECTION
+  const STEPS = [
+    ['details', 'Details'], ['photos', 'Photos'], ['design', 'Design'], ['highlights', 'Highlights'],
+    ['permissions', 'Permissions'], ['preview', 'Preview'], ['publish', 'Publish'], ['deliver', 'Deliver'],
+  ];
+  let C = null, PHOTOS = [], pollTimer = null;
+  function stopPolling() { clearTimeout(pollTimer); pollTimer = null; }
+
+  async function collectionView(id, step) {
+    const data = await api(`/collections/${id}`);
+    C = data.collection; PHOTOS = data.photos;
+    app.innerHTML = '';
+    app.append(topbar());
+    const wrap = h('main', { class: 'ad-wrap' });
+    app.append(wrap);
+    const tName = (META.templates.find((t) => t.id === C.template) || {}).name;
+    wrap.append(h('div', { class: 'ad-head' },
+      h('div', null, h('p', { class: 'ad-eyebrow' }, [tName, C.status].join(' · ')), h('h1', { class: 'ad-h1' }, C.title)),
+      h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
+        h('a', { class: 'ad-btn', href: `${C.previewUrl}?replay=1`, target: '_blank' }, 'Open as client ↗'),
+        link(`/c/${id}/analytics`, { class: 'ad-btn' }, 'Analytics'))));
+    const done = {
+      details: !!(C.client_name || C.event_date), photos: PHOTOS.length > 0, design: true,
+      highlights: !!C.design.cover, permissions: true, publish: C.status === 'published', deliver: !!C.settings.deliveredAt,
+    };
+    wrap.append(h('nav', { class: 'ad-steps', 'aria-label': 'Workflow' }, STEPS.map(([k, label], i) =>
+      link(`/c/${id}/${k}`, { 'aria-current': step === k ? 'page' : null, class: done[k] ? 'is-done' : '' }, h('b', null, String(i + 1)), label))));
+    const body = h('section');
+    wrap.append(body);
+    const views = { details, photos, design, highlights, permissions, preview, publish, deliver, analytics };
+    await (views[step] || photos)(body);
+  }
+
+  async function save(patch, msg = 'Saved') {
+    try {
+      C = await api(`/collections/${C.id}`, { method: 'PATCH', body: patch });
+      toast(msg);
+      return C;
+    } catch (e) { toast(e.message, true); throw e; }
+  }
+
+  function saveBar(getPatch, label = 'Save') {
+    return h('div', { class: 'ad-savebar' }, h('span', null, 'Changes are saved when you press save.'),
+      h('button', { class: 'ad-btn ad-btn--solid', type: 'submit' }, label));
+  }
+
+  // ------------------------------------------------------- 1 details
+  function details(body) {
+    const v = (k) => C[k] || '';
+    const inp = (k, attrs = {}) => h('input', Object.assign({ name: k, value: v(k) }, attrs));
+    const expires = C.expires_at ? new Date(C.expires_at).toISOString().slice(0, 10) : '';
+    const form = h('form', { class: 'ad-form', onsubmit: async (e) => {
+      e.preventDefault();
+      const fd = new FormData(form);
+      const patch = Object.fromEntries(fd.entries());
+      patch.expires_at = patch.expires_at || null;
+      await save(patch);
+    } },
+    field('Collection title', inp('title', { required: true }), { cls: 'ad-field--full', hint: 'Shown large in the reveal. For Game Day the team names come from Design.' }),
+    field('Collection label', inp('subtitle', { placeholder: 'THE GAME DAY COLLECTION' }), { hint: 'Leave empty to use the template default.' }),
+    field('Link name', inp('slug'), { hint: `valthr.com/reveal/${C.slug}/… — the secret part after it is added automatically.` }),
+    h('div', { class: 'ad-section ad-label' }, 'Client'),
+    field('Client name', inp('client_name'), { cls: 'ad-field--4' }),
+    field('Client email', inp('client_email', { type: 'email' }), { cls: 'ad-field--4' }),
+    field('Phone', inp('client_phone', { type: 'tel' }), { cls: 'ad-field--4' }),
+    h('div', { class: 'ad-section ad-label' }, 'Event'),
+    field('Event name', inp('event_name'), { cls: 'ad-field--4' }),
+    field('Location', inp('location'), { cls: 'ad-field--4' }),
+    field('Date', inp('event_date', { type: 'date' }), { cls: 'ad-field--4' }),
+    field('Personal message', h('textarea', { name: 'message', value: v('message') }), { cls: 'ad-field--full', hint: 'Appears in the collection (Signature and Event show it as a full page) and in the delivery email.' }),
+    field('Expires', h('input', { type: 'date', name: 'expires_at', value: expires }), { hint: 'After this date the link shows a closed page. Leave empty for no expiry.' }),
+    saveBar());
+    body.append(form);
+  }
+
+  // ------------------------------------------------------- 2 photos
+  const uploader = { queue: [], active: 0, paused: false, done: 0, failed: [], bytesTotal: 0, bytesDone: 0, collectionId: null };
+  const CONCURRENCY = 4;
+
+  function photos(body) {
+    const drop = h('div', { class: 'ad-drop' },
+      h('p', { class: 'ad-h2' }, 'Drop photographs or a Lightroom export folder'),
+      h('p', { class: 'ad-muted' }, 'JPEG, PNG, TIFF or WebP. Files go straight to storage; originals are never altered.'),
+      h('div', { style: { display: 'flex', gap: '8px' } },
+        h('label', { class: 'ad-btn ad-btn--solid' }, 'Choose files', h('input', { type: 'file', multiple: true, accept: 'image/*', hidden: true, onchange: (e) => { enqueue([...e.target.files]); e.target.value = ''; } })),
+        h('label', { class: 'ad-btn' }, 'Choose folder', h('input', { type: 'file', multiple: true, webkitdirectory: true, hidden: true, onchange: (e) => { enqueue([...e.target.files]); e.target.value = ''; } }))));
+    ['dragenter', 'dragover'].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add('is-over'); }));
+    ['dragleave', 'drop'].forEach((ev) => drop.addEventListener(ev, () => drop.classList.remove('is-over')));
+    drop.addEventListener('drop', async (e) => {
+      e.preventDefault();
+      const files = await filesFromDrop(e.dataTransfer);
+      enqueue(files);
+    });
+    const queueEl = h('div', { class: 'ad-queue', hidden: true });
+    body.append(drop, queueEl);
+    uploader.render = () => renderQueue(queueEl);
+    uploader.render();
+
+    // grid + tools
+    const sel = new Set();
+    let lastClicked = null;
+    const tools = h('div', { class: 'ad-tools' });
+    const grid = h('div', { class: 'ad-grid', role: 'listbox', 'aria-multiselectable': 'true', 'aria-label': 'Photographs' });
+    body.append(tools, grid);
+
+    function renderTools() {
+      tools.innerHTML = '';
+      const ready = PHOTOS.filter((p) => p.status === 'ready').length;
+      const processing = PHOTOS.filter((p) => p.status === 'queued' || p.status === 'processing' || p.status === 'uploading').length;
+      const failed = PHOTOS.filter((p) => p.status === 'failed').length;
+      tools.append(h('span', null, `${PHOTOS.length} photos`), h('span', { class: 'ad-muted' }, `${ready} ready${processing ? ` · ${processing} processing` : ''}`));
+      if (failed) tools.append(h('button', { class: 'ad-btn ad-btn--sm ad-btn--danger', onclick: async () => { await api(`/collections/${C.id}/photos/retry`, { method: 'POST', body: {} }); refresh(); } }, `Retry ${failed} failed`));
+      tools.append(h('span', { class: 'sp' }));
+      if (sel.size) {
+        const cats = C.settings.categories || [];
+        const catSel = h('select', { class: 'ad-input', style: { width: 'auto', minHeight: '30px', padding: '0 8px' }, 'aria-label': 'Category' },
+          h('option', { value: '' }, 'Set category…'), cats.map((c) => h('option', { value: c }, c)), h('option', { value: '__none' }, 'No category'));
+        catSel.addEventListener('change', async () => {
+          if (!catSel.value) return;
+          const category = catSel.value === '__none' ? null : catSel.value;
+          await api(`/collections/${C.id}/photos/update`, { method: 'POST', body: { ids: [...sel], category } });
+          PHOTOS.forEach((p) => { if (sel.has(p.id)) p.category = category; });
+          toast(`${sel.size} updated`); renderGrid(); renderTools();
+        });
+        tools.append(h('span', null, `${sel.size} selected`), catSel,
+          h('button', { class: 'ad-btn ad-btn--sm', onclick: () => { sel.clear(); renderGrid(); renderTools(); } }, 'Clear'),
+          h('button', { class: 'ad-btn ad-btn--sm ad-btn--danger', onclick: async () => {
+            if (!confirm(`Delete ${sel.size} photographs? This removes the originals from storage.`)) return;
+            await api(`/collections/${C.id}/photos/delete`, { method: 'POST', body: { ids: [...sel] } });
+            sel.clear(); refresh();
+          } }, 'Delete'));
+      } else {
+        tools.append(
+          h('button', { class: 'ad-btn ad-btn--sm', onclick: () => sortBy('time') }, 'Sort by time taken'),
+          h('button', { class: 'ad-btn ad-btn--sm', onclick: () => sortBy('name') }, 'Sort by filename'),
+          h('button', { class: 'ad-btn ad-btn--sm', onclick: () => { PHOTOS.forEach((p) => sel.add(p.id)); renderGrid(); renderTools(); } }, 'Select all'));
+      }
+    }
+    async function sortBy(kind) {
+      const sorted = PHOTOS.slice().sort(kind === 'time' ? (a, b) => (a.taken_at || 0) - (b.taken_at || 0) : (a, b) => a.filename.localeCompare(b.filename, undefined, { numeric: true }));
+      PHOTOS = sorted;
+      await api(`/collections/${C.id}/reorder`, { method: 'POST', body: { ids: sorted.map((p) => p.id), sort: true } });
+      toast('Order saved'); renderGrid();
+    }
+    let dragId = null;
+    function renderGrid() {
+      grid.innerHTML = '';
+      const revealSet = new Set(C.design.reveal || []);
+      for (const p of PHOTOS) {
+        const el = h('div', { class: `ad-ph${sel.has(p.id) ? ' is-sel' : ''}`, role: 'option', 'aria-selected': String(sel.has(p.id)), tabindex: '0', draggable: 'true', 'data-id': p.id, title: p.filename },
+          p.thumb ? h('img', { src: p.thumb, alt: '', loading: 'lazy' }) : h('span', { class: `ad-ph__state${p.status === 'failed' ? ' ad-ph__state--failed' : ''}`, title: p.error || '' }, p.status),
+          C.design.cover === p.id ? h('span', { class: 'ad-badge' }, 'Cover') : null,
+          revealSet.has(p.id) ? h('span', { class: 'ad-badge ad-badge--reveal' }, 'Reveal') : null,
+          h('div', { class: 'ad-ph__meta' }, h('span', null, p.filename), h('span', null, p.category || '')));
+        el.addEventListener('click', (e) => {
+          const ids = PHOTOS.map((x) => x.id);
+          if (e.shiftKey && lastClicked) {
+            const [a, b] = [ids.indexOf(lastClicked), ids.indexOf(p.id)].sort((x, y) => x - y);
+            ids.slice(a, b + 1).forEach((id) => sel.add(id));
+          } else if (sel.has(p.id)) sel.delete(p.id); else sel.add(p.id);
+          lastClicked = p.id;
+          renderGrid(); renderTools();
+        });
+        el.addEventListener('keydown', (e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); el.click(); } });
+        el.addEventListener('dragstart', (e) => { dragId = p.id; el.classList.add('is-drag'); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', p.id); });
+        el.addEventListener('dragend', () => { el.classList.remove('is-drag'); grid.querySelectorAll('.is-target').forEach((x) => x.classList.remove('is-target')); });
+        el.addEventListener('dragover', (e) => { if (!dragId) return; e.preventDefault(); grid.querySelectorAll('.is-target').forEach((x) => x.classList.remove('is-target')); el.classList.add('is-target'); });
+        el.addEventListener('drop', async (e) => {
+          if (!dragId || dragId === p.id) return;
+          e.preventDefault(); e.stopPropagation();
+          const moving = sel.has(dragId) ? PHOTOS.filter((x) => sel.has(x.id)) : PHOTOS.filter((x) => x.id === dragId);
+          const rest = PHOTOS.filter((x) => !moving.includes(x));
+          const at = rest.findIndex((x) => x.id === p.id);
+          rest.splice(at < 0 ? rest.length : at, 0, ...moving);
+          PHOTOS = rest; dragId = null;
+          renderGrid();
+          await api(`/collections/${C.id}/reorder`, { method: 'POST', body: { ids: PHOTOS.map((x) => x.id) } });
+        });
+        grid.append(el);
+      }
+    }
+    async function refresh() {
+      const d = await api(`/collections/${C.id}/photos`);
+      // keep local order for items we already have
+      PHOTOS = d.photos;
+      C.design = d.design;
+      [...sel].forEach((id) => { if (!PHOTOS.find((p) => p.id === id)) sel.delete(id); });
+      renderGrid(); renderTools();
+      const busy = PHOTOS.some((p) => ['queued', 'processing', 'uploading'].includes(p.status)) || uploader.active || uploader.queue.length;
+      stopPolling();
+      if (busy && document.body.contains(grid)) pollTimer = setTimeout(refresh, 2500);
+    }
+    uploader.onProgress = () => { if (!pollTimer) pollTimer = setTimeout(refresh, 1500); };
+    renderGrid(); renderTools();
+    refresh();
+  }
+
+  async function filesFromDrop(dt) {
+    const out = [];
+    const entries = [...dt.items].map((i) => i.webkitGetAsEntry && i.webkitGetAsEntry()).filter(Boolean);
+    if (!entries.length) return [...dt.files];
+    async function walk(entry, prefix) {
+      if (entry.isFile) {
+        const f = await new Promise((res, rej) => entry.file(res, rej));
+        out.push(f);
+      } else if (entry.isDirectory) {
+        const reader = entry.createReader();
+        let batch;
+        do {
+          batch = await new Promise((res, rej) => reader.readEntries(res, rej));
+          for (const e of batch) await walk(e, `${prefix}${entry.name}/`);
+        } while (batch.length);
+      }
+    }
+    for (const e of entries) await walk(e, '');
+    return out;
+  }
+
+  function enqueue(files) {
+    const ok = files.filter((f) => /\.(jpe?g|png|tiff?|webp)$/i.test(f.name) && !f.name.startsWith('.'));
+    if (!ok.length) return toast('No supported images found', true);
+    if (uploader.collectionId && uploader.collectionId !== C.id && (uploader.queue.length || uploader.active)) return toast('Another collection is still uploading. Wait for it to finish.', true);
+    uploader.collectionId = C.id;
+    for (const f of ok) { uploader.queue.push({ file: f, tries: 0, loaded: 0 }); uploader.bytesTotal += f.size; }
+    toast(`${ok.length} photographs queued`);
+    pump();
+  }
+  function pump() {
+    uploader.render && uploader.render();
+    while (!uploader.paused && uploader.active < CONCURRENCY && uploader.queue.length) {
+      const job = uploader.queue.shift();
+      uploader.active++;
+      uploadOne(job).then(() => { uploader.done++; }).catch((e) => {
+        job.tries++;
+        uploader.bytesDone -= job.loaded; job.loaded = 0;
+        if (job.tries < 3 && e.retryable !== false) uploader.queue.push(job);
+        else uploader.failed.push({ job, error: e.message });
+      }).finally(() => {
+        uploader.active--;
+        uploader.onProgress && uploader.onProgress();
+        pump();
+      });
+    }
+    if (!uploader.active && !uploader.queue.length && uploader.done) {
+      window.onbeforeunload = null;
+    } else if (uploader.active) {
+      window.onbeforeunload = () => 'Uploads are still running.';
+    }
+  }
+  function xhrPut(url, blob, contentType, onProgress) {
+    return new Promise((resolve, reject) => {
+      const x = new XMLHttpRequest();
+      x.open('PUT', url);
+      if (contentType) x.setRequestHeader('Content-Type', contentType);
+      x.upload.onprogress = (e) => onProgress(e.loaded);
+      x.onload = () => (x.status >= 200 && x.status < 300 ? resolve(x.getResponseHeader('ETag')) : reject(Object.assign(new Error(`Storage refused upload (${x.status})`), { retryable: x.status >= 500 })));
+      x.onerror = () => reject(new Error('Network error'));
+      x.send(blob);
+    });
+  }
+  async function uploadOne(job) {
+    const f = job.file;
+    const cid = uploader.collectionId;
+    const init = await api(`/collections/${cid}/uploads/init`, { method: 'POST', body: { filename: f.name, size: f.size, type: f.type || 'image/jpeg', relativePath: f.webkitRelativePath || f.name } });
+    const track = (loaded) => { uploader.bytesDone += loaded - job.loaded; job.loaded = loaded; uploader.render && uploader.render(); };
+    try {
+      if (init.mode === 'multipart') {
+        const parts = [];
+        const n = Math.ceil(f.size / init.partSize);
+        let base = 0;
+        for (let i = 0; i < n; i++) {
+          const { url } = await api(`/collections/${cid}/uploads/${init.photoId}/part`, { method: 'POST', body: { uploadId: init.uploadId, partNumber: i + 1 } });
+          const chunk = f.slice(i * init.partSize, (i + 1) * init.partSize);
+          const etag = await xhrPut(url, chunk, null, (l) => track(base + l));
+          base += chunk.size;
+          parts.push({ partNumber: i + 1, etag });
+        }
+        await api(`/collections/${cid}/uploads/${init.photoId}/complete`, { method: 'POST', body: { uploadId: init.uploadId, parts } });
+      } else {
+        await xhrPut(init.url, f, init.contentType, track);
+        await api(`/collections/${cid}/uploads/${init.photoId}/complete`, { method: 'POST', body: {} });
+      }
+    } catch (e) {
+      api(`/collections/${cid}/uploads/${init.photoId}/abort`, { method: 'POST', body: { uploadId: init.uploadId } }).catch(() => {});
+      throw e;
+    }
+  }
+  function renderQueue(el) {
+    const total = uploader.done + uploader.active + uploader.queue.length + uploader.failed.length;
+    if (!total || !document.body.contains(el)) { el.hidden = true; return; }
+    el.hidden = false;
+    el.innerHTML = '';
+    const pct = uploader.bytesTotal ? Math.min(100, (uploader.bytesDone / uploader.bytesTotal) * 100) : 0;
+    const running = uploader.active || uploader.queue.length;
+    el.append(h('div', { class: 'ad-queue__row' },
+      h('b', null, running ? (uploader.paused ? 'Paused' : 'Uploading') : 'Upload finished'),
+      h('span', null, `${uploader.done} / ${total} files`),
+      h('span', { class: 'ad-muted' }, `${fmtBytes(uploader.bytesDone)} of ${fmtBytes(uploader.bytesTotal)}`),
+      h('span', { class: 'sp' }),
+      running ? h('button', { class: 'ad-btn ad-btn--sm', onclick: () => { uploader.paused = !uploader.paused; pump(); } }, uploader.paused ? 'Resume' : 'Pause') : null,
+      uploader.failed.length ? h('button', { class: 'ad-btn ad-btn--sm', onclick: () => { uploader.failed.forEach(({ job }) => { job.tries = 0; uploader.queue.push(job); }); uploader.failed = []; pump(); } }, `Retry ${uploader.failed.length} failed`) : null,
+      !running ? h('button', { class: 'ad-btn ad-btn--sm', onclick: () => { Object.assign(uploader, { done: 0, failed: [], bytesTotal: 0, bytesDone: 0 }); uploader.render(); } }, 'Clear') : null),
+    h('div', { class: 'ad-progress', role: 'progressbar', 'aria-valuenow': String(Math.round(pct)), 'aria-valuemin': '0', 'aria-valuemax': '100' }, h('i', { style: { width: `${pct}%` } })));
+    if (uploader.failed.length) el.append(h('div', { class: 'ad-failed' }, uploader.failed.map((f) => h('div', null, `${f.job.file.name}: ${f.error}`))));
+  }
+
+  // ------------------------------------------------------- 3 design
+  function design(body) {
+    const s = C.settings;
+    const gd = s.gameday || {};
+    const pr = s.property || {};
+    let template = C.template;
+    const tpls = h('div', { class: 'ad-new', style: { gridColumn: '1/-1' } }, META.templates.map((t) => h('button', {
+      type: 'button', class: 'ad-tpl', 'aria-pressed': String(t.id === template),
+      onclick: async () => { if (t.id === template) return; await save({ template: t.id }, `Template: ${t.name}`); route(); },
+    }, h('b', null, t.name), h('span', null, t.tagline))));
+    const form = h('form', { class: 'ad-form', onsubmit: async (e) => {
+      e.preventDefault();
+      const fd = new FormData(form);
+      const patch = {
+        settings: {
+          theme: fd.get('theme'), intro: fd.get('intro') === 'on', mono: fd.get('mono') === 'on', defaultMode: fd.get('defaultMode'),
+          categories: String(fd.get('categories') || '').split(',').map((x) => x.trim()).filter(Boolean),
+        },
+      };
+      if (template === 'gameday') patch.settings.gameday = {
+        home: fd.get('home'), away: fd.get('away'), homeScore: fd.get('homeScore'), awayScore: fd.get('awayScore'),
+        homeColor: fd.get('homeColor'), awayColor: fd.get('awayColor'), competition: fd.get('competition'),
+      };
+      if (template === 'property') patch.settings.property = { address: fd.get('address'), agency: fd.get('agency') };
+      await save(patch);
+    } },
+    h('div', { class: 'ad-label', style: { gridColumn: '1/-1' } }, 'Delivery experience'),
+    tpls,
+    field('Theme', h('select', { name: 'theme' }, h('option', { value: 'dark' }, 'Dark'), h('option', { value: 'light' }, 'Light (architectural)')), { cls: 'ad-field--4' }),
+    field('Opens in', h('select', { name: 'defaultMode' }, ['gallery', 'story'].map((m) => h('option', { value: m }, m[0].toUpperCase() + m.slice(1)))), { cls: 'ad-field--4' }),
+    h('div', { class: 'ad-field ad-field--4' }, h('label', null, 'Options'),
+      h('label', { class: 'ad-check' }, h('input', { type: 'checkbox', name: 'intro', checked: s.intro }), 'Cinematic introduction'),
+      template === 'signature' ? h('label', { class: 'ad-check' }, h('input', { type: 'checkbox', name: 'mono', checked: s.mono }), 'Black and white by default') : null),
+    field('Categories / chapters', h('input', { name: 'categories', value: (s.categories || []).join(', ') }), { cls: 'ad-field--full', hint: 'Comma separated, in the order they should appear. Assign photos to them in step 2.' }));
+    form.querySelector('[name=theme]').value = s.theme || 'dark';
+    form.querySelector('[name=defaultMode]').value = s.defaultMode || 'story';
+
+    if (template === 'gameday') {
+      form.append(h('div', { class: 'ad-section ad-label' }, 'Match'),
+        field('Home team', h('input', { name: 'home', value: gd.home || '' }), { cls: 'ad-field--4' }),
+        field('Score', h('input', { name: 'homeScore', value: gd.homeScore || '', inputmode: 'numeric' }), { cls: 'ad-field--2 ad-field--3' }),
+        field('Colour', h('input', { type: 'color', name: 'homeColor', value: gd.homeColor || '#ffffff' }), { cls: 'ad-field--3' }),
+        logoField('home', gd.homeLogo),
+        field('Away team', h('input', { name: 'away', value: gd.away || '' }), { cls: 'ad-field--4' }),
+        field('Score', h('input', { name: 'awayScore', value: gd.awayScore || '', inputmode: 'numeric' }), { cls: 'ad-field--3' }),
+        field('Colour', h('input', { type: 'color', name: 'awayColor', value: gd.awayColor || '#8a8a8a' }), { cls: 'ad-field--3' }),
+        logoField('away', gd.awayLogo),
+        field('Competition / round', h('input', { name: 'competition', value: gd.competition || '' }), { cls: 'ad-field--full' }));
+    }
+    if (template === 'property') {
+      form.append(h('div', { class: 'ad-section ad-label' }, 'Property'),
+        field('Address', h('input', { name: 'address', value: pr.address || '' })),
+        field('Agency', h('input', { name: 'agency', value: pr.agency || '' })));
+    }
+    form.append(saveBar());
+    body.append(form);
+  }
+  function logoField(side, current) {
+    const preview = h('img', { src: current ? `${BASE}/api/collections/${C.id}/logo/${side}?t=${Date.now()}` : '', alt: '', style: { width: '40px', height: '40px', objectFit: 'contain', display: current ? 'block' : 'none' } });
+    const input = h('input', { type: 'file', accept: 'image/png,image/svg+xml,image/webp,image/jpeg', hidden: true, onchange: async (e) => {
+      const f = e.target.files[0]; if (!f) return;
+      const fd = new FormData(); fd.append('file', f);
+      try {
+        C = await api(`/collections/${C.id}/logo/${side}`, { method: 'POST', body: fd });
+        preview.src = `${BASE}/api/collections/${C.id}/logo/${side}?t=${Date.now()}`; preview.style.display = 'block';
+        toast('Logo saved');
+      } catch (err) { toast(err.message, true); }
+    } });
+    return h('div', { class: 'ad-field ad-field--2', style: { gridColumn: 'span 2' } }, h('label', null, 'Logo'),
+      h('div', { style: { display: 'flex', gap: '8px', alignItems: 'center' } }, preview, h('label', { class: 'ad-btn ad-btn--sm' }, current ? 'Replace' : 'Upload', input)));
+  }
+
+  // --------------------------------------------------- 4 highlights
+  function highlights(body) {
+    const ready = PHOTOS.filter((p) => p.status === 'ready');
+    if (!ready.length) { body.append(h('p', { class: 'ad-muted' }, 'Upload photographs first. Highlights are suggested automatically once they are processed.')); return; }
+    let reveal = (C.design.reveal || []).filter((id) => ready.find((p) => p.id === id));
+    let cover = C.design.cover;
+    const manual = C.design.manual || {};
+    const thumb = (p, extra = {}) => h('div', Object.assign({ class: 'ad-ph', tabindex: '0', role: 'button', title: p.filename }, extra), h('img', { src: p.thumb, alt: p.filename, loading: 'lazy' }));
+    const revealStrip = h('div', { class: 'ad-strip' });
+    function renderReveal() {
+      revealStrip.innerHTML = '';
+      reveal.forEach((id, i) => {
+        const p = ready.find((x) => x.id === id);
+        if (!p) return;
+        const t = thumb(p);
+        t.append(h('span', { class: 'ad-badge' }, String(i + 1)),
+          h('div', { class: 'ad-ph__meta' },
+            h('button', { type: 'button', 'aria-label': 'Move earlier', onclick: (e) => { e.stopPropagation(); if (i) { [reveal[i - 1], reveal[i]] = [reveal[i], reveal[i - 1]]; renderReveal(); } } }, '←'),
+            h('button', { type: 'button', 'aria-label': 'Remove', onclick: (e) => { e.stopPropagation(); reveal.splice(i, 1); renderReveal(); renderAll(); } }, '✕'),
+            h('button', { type: 'button', 'aria-label': 'Move later', onclick: (e) => { e.stopPropagation(); if (i < reveal.length - 1) { [reveal[i + 1], reveal[i]] = [reveal[i], reveal[i + 1]]; renderReveal(); } } }, '→')));
+        revealStrip.append(t);
+      });
+      if (!reveal.length) revealStrip.append(h('p', { class: 'ad-muted' }, 'No reveal frames. Pick 5–10 below.'));
+    }
+    const all = h('div', { class: 'ad-grid' });
+    function renderAll() {
+      all.innerHTML = '';
+      for (const p of ready) {
+        const t = thumb(p, { class: `ad-ph${reveal.includes(p.id) ? ' is-sel' : ''}` });
+        if (cover === p.id) t.append(h('span', { class: 'ad-badge' }, 'Cover'));
+        t.append(h('div', { class: 'ad-ph__meta' },
+          h('button', { type: 'button', onclick: (e) => { e.stopPropagation(); cover = p.id; renderAll(); } }, cover === p.id ? '★ Cover' : '☆ Cover'),
+          h('span', null, p.orientation || '')));
+        t.addEventListener('click', () => {
+          if (reveal.includes(p.id)) reveal = reveal.filter((x) => x !== p.id);
+          else if (reveal.length < 10) reveal.push(p.id);
+          else return toast('The reveal holds up to 10 photographs', true);
+          renderReveal(); renderAll();
+        });
+        all.append(t);
+      }
+    }
+    body.append(
+      h('div', { class: 'ad-head' },
+        h('div', null, h('h2', { class: 'ad-h2' }, 'Cinematic reveal'), h('p', { class: 'ad-muted' }, manual.reveal ? 'Hand-picked.' : 'Suggested automatically: spread across the collection, alternating orientation.')),
+        h('div', { style: { display: 'flex', gap: '8px' } },
+          h('button', { class: 'ad-btn', onclick: async () => { C = await api(`/collections/${C.id}/autodesign`, { method: 'POST', body: { reset: ['reveal', 'cover', 'story'] } }); toast('Suggestions regenerated'); route(); } }, 'Regenerate suggestions'),
+          h('button', { class: 'ad-btn ad-btn--solid', onclick: async () => { await save({ design: { reveal, cover } }, 'Highlights saved'); } }, 'Save highlights'))),
+      revealStrip,
+      h('p', { class: 'ad-muted', style: { margin: '20px 0 12px' } }, 'Click a photograph to add or remove it from the reveal. Use ☆ to set the cover.'),
+      all,
+      h('div', { class: 'ad-head', style: { marginTop: '36px' } },
+        h('div', null, h('h2', { class: 'ad-h2' }, 'Story layout'), h('p', { class: 'ad-muted' }, `${(C.design.story || []).length} editorial blocks, built from orientation and categories. ${manual.story ? '' : 'Rebuilt automatically when photos or categories change.'}`))));
+    renderReveal(); renderAll();
+  }
+
+  // -------------------------------------------------- 5 permissions
+  function permissions(body) {
+    const s = C.settings;
+    const pm = s.permissions, pv = s.privacy;
+    const formats = META.formats;
+    const form = h('form', { class: 'ad-form', onsubmit: async (e) => {
+      e.preventDefault();
+      const fd = new FormData(form);
+      const patch = {
+        settings: {
+          privacy: {
+            access: fd.get('access'), watermark: fd.get('watermark') === 'on',
+            allowedEmails: String(fd.get('allowedEmails') || '').split(/[\s,]+/).map((x) => x.trim().toLowerCase()).filter(Boolean),
+          },
+          permissions: {
+            download: fd.get('download') === 'on', downloadOriginal: fd.get('downloadOriginal') === 'on', zip: fd.get('zip') === 'on',
+            share: fd.get('share') === 'on', social: fd.get('social') === 'on',
+            formats: fd.getAll('formats'), socialTemplates: fd.getAll('socialTemplates'),
+            branding: Object.fromEntries(['valthr', 'logos', 'colors', 'title', 'score', 'text'].map((k) => [k, fd.getAll('branding').includes(k)])),
+          },
+        },
+      };
+      const pin = String(fd.get('pin') || '').trim();
+      if (patch.settings.privacy.access === 'pin') {
+        if (pin) patch.pin = pin;
+        else if (!C.has_pin) return toast('Set a PIN for PIN access', true);
+      }
+      await save(patch);
+      route();
+    } });
+    const radio = (name, value, label, hint, current) => h('label', { class: 'ad-check', style: { alignItems: 'flex-start' } },
+      h('input', { type: 'radio', name, value, checked: current === value, style: { marginTop: '3px' } }), h('span', null, label, hint ? h('small', { style: { display: 'block', color: 'var(--muted)', fontSize: '12px', marginTop: '2px' } }, hint) : null));
+    const cb = (name, value, label, on) => h('label', { class: 'ad-check' }, h('input', { type: 'checkbox', name, value, checked: on }), label);
+    form.append(
+      h('div', { class: 'ad-field ad-field--full' }, h('label', null, 'Who can open the collection'),
+        radio('access', 'link', 'Anyone with the private link', 'Unlisted. The link contains a random 96-bit key.', pv.access),
+        radio('access', 'pin', 'Private link + PIN', 'Good for printed QR cards and youth teams.', pv.access),
+        radio('access', 'email', 'Private link + email code', 'Only the client email and the addresses below. A one-time code is emailed.', pv.access),
+        radio('access', 'public', 'Public', 'Anyone who knows valthr.com/reveal/' + C.slug + '. Still not indexed by search engines.', pv.access)),
+      field('PIN', h('input', { name: 'pin', placeholder: C.has_pin ? `Current: ${C.pin || 'set'} — type to change` : '4–8 digits', inputmode: 'numeric', maxlength: '12', autocomplete: 'off' }), { cls: 'ad-field--4' }),
+      field('Allowed emails', h('input', { name: 'allowedEmails', value: (pv.allowedEmails || []).join(', ') }), { cls: 'ad-field--8', hint: 'For email access. The client email is always allowed.' }),
+      h('div', { class: 'ad-field ad-field--full' }, h('label', null, 'Previews'), cb('watermark', 'on', 'Watermark all previews (originals stay clean)', pv.watermark)),
+      h('div', { class: 'ad-section ad-label' }, 'Downloads'),
+      h('div', { class: 'ad-field' }, cb('download', 'on', 'Allow downloads', pm.download), cb('downloadOriginal', 'on', 'Allow original files', pm.downloadOriginal), cb('zip', 'on', 'Allow ZIP of all / selected', pm.zip)),
+      h('div', { class: 'ad-field' }, h('label', null, 'Formats offered'), Object.entries(formats).map(([k, f]) => cb('formats', k, `${f.label}${f.w ? ` · ${f.w}×${f.h}` : ''}`, (pm.formats || []).includes(k)))),
+      h('div', { class: 'ad-section ad-label' }, 'Sharing and Social Studio'),
+      h('div', { class: 'ad-field' }, cb('share', 'on', 'Allow sharing single photographs', pm.share), cb('social', 'on', 'Enable Social Studio', pm.social),
+        h('label', { style: { marginTop: '10px' } }, 'Templates'), Object.entries(META.social).map(([k, t]) => cb('socialTemplates', k, t.label, (pm.socialTemplates || []).includes(k)))),
+      h('div', { class: 'ad-field' }, h('label', null, 'Branding options'),
+        [['valthr', 'VALTHR mark'], ['logos', 'Club logos'], ['colors', 'Team colours'], ['title', 'Event title / teams'], ['score', 'Match score'], ['text', 'Custom text']].map(([k, l]) => cb('branding', k, l, (pm.branding || {})[k] !== false))),
+      h('div', { class: 'ad-section ad-label' }, 'Link'),
+      h('div', { class: 'ad-field ad-field--full' },
+        h('div', { class: 'ad-linkbox' }, h('input', { class: 'ad-input', readonly: true, value: C.link }), h('button', { type: 'button', class: 'ad-btn', onclick: () => copy(C.link) }, 'Copy'),
+          h('button', { type: 'button', class: 'ad-btn ad-btn--danger', onclick: async () => {
+            if (!confirm('Revoke the current link? Everyone who has it, and every open session, loses access. A new link is created.')) return;
+            C = await api(`/collections/${C.id}/rotate`, { method: 'POST', body: {} }); toast('New link created'); route();
+          } }, 'Revoke and replace'))),
+      saveBar());
+    body.append(form);
+  }
+
+  // ------------------------------------------------------ 6 preview
+  function preview(body) {
+    const url = `${C.previewUrl}?replay=1`;
+    const frame = (w, hgt, scale, label) => {
+      const box = h('div', { class: 'ad-frame', style: { width: `${w * scale}px`, height: `${hgt * scale}px` } },
+        h('iframe', { src: url, title: `${label} preview`, style: { width: `${w}px`, height: `${hgt}px`, transform: `scale(${scale})` }, loading: 'lazy' }));
+      return h('div', null, h('p', { class: 'ad-label', style: { marginBottom: '8px' } }, `${label} · ${w}×${hgt}`), box);
+    };
+    const avail = Math.min(innerWidth - 48, 1272);
+    const dScale = Math.min(0.62, (avail - 300) / 1440);
+    body.append(
+      h('div', { class: 'ad-head' }, h('p', { class: 'ad-muted' }, 'Previews are not counted as visits. They work before publishing.'),
+        h('button', { class: 'ad-btn', onclick: () => { body.innerHTML = ''; preview(body); } }, 'Replay both')),
+      h('div', { class: 'ad-previews' }, frame(390, 844, 0.72, 'Mobile'), frame(1440, 900, Math.max(0.3, dScale), 'Desktop')));
+  }
+
+  // ------------------------------------------------------ 7 publish
+  function publish(body) {
+    const ready = PHOTOS.filter((p) => p.status === 'ready').length;
+    const failed = PHOTOS.filter((p) => p.status === 'failed').length;
+    const busy = PHOTOS.length - ready - failed;
+    const pv = C.settings.privacy;
+    const items = [
+      [ready ? 'ok' : 'err', `${ready} photographs ready${busy ? `, ${busy} still processing` : ''}`],
+      [failed ? 'err' : 'ok', failed ? `${failed} failed to process (retry in Photos)` : 'No processing errors'],
+      [C.design.cover ? 'ok' : 'warn', C.design.cover ? 'Cover selected' : 'No cover yet'],
+      [C.template === 'gameday' && !(C.settings.gameday.home && C.settings.gameday.away) ? 'warn' : 'ok', C.template === 'gameday' ? `Teams: ${C.settings.gameday.home || '?'} — ${C.settings.gameday.away || '?'}` : 'Design set'],
+      [pv.access === 'pin' && !C.has_pin ? 'err' : 'ok', `Access: ${{ link: 'private link', pin: 'link + PIN', email: 'link + email code', public: 'public' }[pv.access]}`],
+      [C.expires_at && C.expires_at < Date.now() ? 'err' : 'ok', C.expires_at ? `Expires ${fmtDate(C.expires_at)}` : 'No expiry date'],
+    ];
+    const act = (path, label, cls = 'ad-btn', confirmText) => h('button', { class: cls, onclick: async () => {
+      if (confirmText && !confirm(confirmText)) return;
+      const r = await api(`/collections/${C.id}/${path}`, { method: 'POST', body: {} });
+      if (path === 'duplicate') { toast('Duplicated'); return nav(`/c/${r.id}/details`); }
+      C = r; toast(label); route();
+    } }, label);
+    body.append(
+      h('ul', { class: 'ad-check-list' }, items.map(([cls, t]) => h('li', { class: cls === 'ok' ? '' : cls }, t))),
+      h('div', { style: { display: 'flex', gap: '8px', margin: '24px 0', flexWrap: 'wrap' } },
+        C.status === 'published' ? act('unpublish', 'Unpublish') : act('publish', 'Publish', 'ad-btn ad-btn--solid'),
+        act('duplicate', 'Duplicate'),
+        C.status === 'archived' ? act('restore', 'Restore') : act('archive', 'Archive', 'ad-btn', 'Archive this collection? The link stops working until you restore it.'),
+        h('button', { class: 'ad-btn ad-btn--danger', onclick: async () => {
+          if (prompt(`Type DELETE to permanently remove "${C.title}" and all its files.`) !== 'DELETE') return;
+          await api(`/collections/${C.id}`, { method: 'DELETE' }); toast('Deleted'); nav('/');
+        } }, 'Delete')),
+      C.status === 'published' ? h('div', null, h('p', { class: 'ad-label', style: { marginBottom: '8px' } }, 'Client link'),
+        h('div', { class: 'ad-linkbox' }, h('input', { class: 'ad-input', readonly: true, value: C.link }), h('button', { class: 'ad-btn', onclick: () => copy(C.link) }, 'Copy'), link(`/c/${C.id}/deliver`, { class: 'ad-btn ad-btn--solid' }, 'Deliver →'))) : null);
+  }
+
+  // ------------------------------------------------------ 8 deliver
+  function deliver(body) {
+    const to = h('input', { class: 'ad-input', type: 'email', value: C.client_email || '', placeholder: 'client@example.com', 'aria-label': 'Send to' });
+    const sendBtn = h('button', { class: 'ad-btn ad-btn--solid', disabled: C.status !== 'published', onclick: async () => {
+      sendBtn.disabled = true;
+      try {
+        const r = await api(`/collections/${C.id}/email`, { method: 'POST', body: { to: to.value } });
+        toast(r.simulated ? 'Email not configured (RESEND_API_KEY). Logged on the server instead.' : `Sent to ${to.value}`, r.simulated);
+      } catch (e) { toast(e.message, true); }
+      sendBtn.disabled = false;
+    } }, 'Send delivery email');
+    body.append(h('div', { class: 'ad-cols' },
+      h('div', null,
+        h('h2', { class: 'ad-h2', style: { marginBottom: '12px' } }, 'Email'),
+        C.status !== 'published' ? h('p', { class: 'ad-error', style: { marginBottom: '12px' } }, 'Publish the collection before sending.') : null,
+        C.settings.deliveredAt ? h('p', { class: 'ad-muted', style: { marginBottom: '12px' } }, `Last sent to ${C.settings.deliveredTo} on ${fmtDate(C.settings.deliveredAt)}`) : null,
+        h('div', { class: 'ad-linkbox', style: { marginBottom: '16px' } }, to, sendBtn),
+        h('iframe', { src: `${BASE}/print/${C.id}/email`, title: 'Email preview', style: { width: '100%', height: '720px', border: '1px solid var(--line)', background: '#0a0a0a' } })),
+      h('div', null,
+        h('h2', { class: 'ad-h2', style: { marginBottom: '12px' } }, 'QR and printed card'),
+        h('div', { class: 'ad-qr' }, h('img', { src: `${BASE}/api/collections/${C.id}/qr.svg`, alt: 'QR code for the client link' })),
+        h('div', { style: { display: 'flex', gap: '8px', margin: '14px 0 28px', flexWrap: 'wrap' } },
+          h('a', { class: 'ad-btn', href: `${BASE}/api/collections/${C.id}/qr.svg?light=1`, download: `VALTHR_${C.slug}_qr.svg` }, 'Download QR (SVG)'),
+          h('a', { class: 'ad-btn ad-btn--solid', href: `${BASE}/print/${C.id}/card`, target: '_blank' }, 'Open printable card')),
+        h('p', { class: 'ad-label', style: { marginBottom: '8px' } }, 'Link'),
+        h('div', { class: 'ad-linkbox' }, h('input', { class: 'ad-input', readonly: true, value: C.link }), h('button', { class: 'ad-btn', onclick: () => copy(C.link) }, 'Copy')),
+        C.settings.privacy.access === 'pin' && C.pin ? h('p', { style: { marginTop: '12px' } }, 'PIN: ', h('b', null, C.pin)) : null)));
+  }
+
+  // ---------------------------------------------------- analytics
+  async function analytics(body) {
+    const s = await api(`/collections/${C.id}/stats`);
+    const tile = (label, value) => h('div', { class: 'ad-tile' }, h('span', { class: 'ad-label' }, label), h('b', null, String(value)));
+    body.append(h('div', { class: 'ad-tiles' },
+      tile('Visits', s.visits), tile('Unique visitors', s.unique), tile('Downloads', s.downloads), tile('ZIP downloads', s.zips),
+      tile('Shares', s.shares), tile('Last visit', s.last ? fmtDate(s.last) : '—'),
+      tile('Originals', fmtBytes(s.storage.originals)), tile('Previews', fmtBytes(s.storage.derivatives))));
+    const days = s.byDay.slice().reverse();
+    const max = Math.max(1, ...days.map((d) => d.n));
+    if (days.length) body.append(h('h2', { class: 'ad-h2', style: { marginBottom: '12px' } }, 'Visits per day'),
+      h('div', { class: 'ad-bars', role: 'img', 'aria-label': days.map((d) => `${d.d}: ${d.n}`).join(', ') }, days.map((d) => h('i', { style: { height: `${(d.n / max) * 100}%` }, title: `${d.d}: ${d.n}` }))),
+      h('div', { style: { display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: 'var(--muted)', margin: '6px 0 32px' } }, h('span', null, days[0].d), h('span', null, days[days.length - 1].d)));
+    const list = (title, items) => h('div', { style: { marginBottom: '32px' } }, h('h2', { class: 'ad-h2', style: { marginBottom: '12px' } }, title),
+      items.length ? h('div', { class: 'ad-top-list' }, items.map((i) => h('figure', null, h('img', { src: i.thumb, alt: '' }), h('figcaption', null, `${i.n} · ${i.filename || ''}`)))) : h('p', { class: 'ad-muted' }, 'Nothing yet.'));
+    body.append(list('Most downloaded', s.topDownloads), list('Most favourited', s.topFavourites),
+      h('p', { class: 'ad-muted', style: { fontSize: '12px', maxWidth: '640px' } }, 'Counted with an anonymous random cookie per browser. No IP addresses, user agents or third-party trackers are stored.'));
+  }
+
+  route().catch((e) => { app.textContent = e.message; });
+})();

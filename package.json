@@ -3,11 +3,21 @@
   "private": true,
   "version": "1.0.0",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "reveal:seed": "node scripts/reveal-seed.js",
+    "reveal:worker": "node scripts/reveal-worker.js"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1191.0",
+    "@aws-sdk/s3-request-presigner": "^3.1191.0",
+    "archiver": "^8.0.0",
+    "exif-reader": "^2.0.3",
     "express": "^4.19.2",
     "multer": "^2.4.0",
+    "qrcode": "^1.5.4",
     "sharp": "^0.35.5"
+  },
+  "engines": {
+    "node": ">=22.13"
   }
 }
