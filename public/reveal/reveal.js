@@ -10,6 +10,9 @@
   const API = `/reveal/api/${encodeURIComponent(B.slug)}`;
   const byId = new Map(B.photos.map((p, i) => [p.id, Object.assign(p, { i })]));
   const SIZES = { thumb: 480, md: 1080, lg: 1800, xl: 2560 };
+  const I18N = window.RevealI18n;
+  const L = B.lang || 'is';
+  const t = (k, ...a) => I18N.t(L, k, ...a);
 
   root.dataset.template = B.template;
   if (B.gameday) {
@@ -60,7 +63,7 @@
   function picture(p, sizes, { eager = false, cls } = {}) {
     const el = h('img', {
       src: img(p.id, 'md'), srcset: srcset(p), sizes, width: p.w, height: p.h,
-      alt: `${B.title} — photograph ${p.i + 1}`, loading: eager ? 'eager' : 'lazy', decoding: 'async',
+      alt: `${B.title} — ${t('photoN', p.i + 1)}`, loading: eager ? 'eager' : 'lazy', decoding: 'async',
       class: cls, draggable: 'false',
     });
     const done = () => el.classList.add('is-loaded');
@@ -68,16 +71,12 @@
     return el;
   }
   const fmtBytes = (b) => b > 1e9 ? `${(b / 1e9).toFixed(1)} GB` : `${Math.max(1, Math.round(b / 1e6))} MB`;
-  const fmtDate = (d) => {
-    if (!d) return '';
-    const t = new Date(d);
-    return isNaN(t) ? d : t.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
-  };
-  function toast(msg) {
-    document.querySelectorAll('.rv-toast').forEach((t) => t.remove());
-    const t = h('div', { class: 'rv-toast', role: 'status' }, msg);
-    document.body.append(t);
-    setTimeout(() => t.remove(), 2600);
+  const fmtDate = (d, opts) => I18N.fmtDate(L, d, opts);
+  function toast(msg, ms = 2600) {
+    document.querySelectorAll('.rv-toast').forEach((x) => x.remove());
+    const el = h('div', { class: 'rv-toast', role: 'status' }, msg);
+    document.body.append(el);
+    setTimeout(() => el.remove(), ms);
   }
   const post = (path, body) => fetch(API + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), credentials: 'same-origin' });
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -111,6 +110,7 @@
     document.querySelectorAll(`[data-fav="${id}"]`).forEach((b) => { b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', on); });
     document.querySelectorAll(`.rv-tile[data-id="${id}"]`).forEach((t) => t.classList.toggle('is-fav', on));
     updateFavChip();
+    renderProofBar();
   }
   function visible() {
     let list = B.photos.slice();
@@ -135,7 +135,7 @@
     let resolveSkip;
     const skipP = new Promise((r) => { resolveSkip = r; });
     const skip = () => { if (!skipped) { skipped = true; resolveSkip(); } };
-    const skipBtn = h('button', { class: 'rv-intro__skip', type: 'button', onclick: skip }, 'Skip intro');
+    const skipBtn = h('button', { class: 'rv-intro__skip', type: 'button', onclick: skip }, t('skipIntro'));
     const intro = h('div', { class: 'rv-intro', role: 'dialog', 'aria-label': `${B.title} introduction`, 'aria-modal': 'true' }, stage, progress, skipBtn);
     app.append(intro);
     const onKey = (e) => { if (['Escape', 'Enter', ' '].includes(e.key)) { e.preventDefault(); skip(); } };
@@ -169,7 +169,7 @@
       const lines = [];
       const line = (content, cls = '') => { const inner = h('span', null, content); lines.push(inner); return h('span', { class: `rv-intro__line ${cls}` }, inner); };
       const title = h('div', { class: 'rv-intro__title' });
-      title.append(line(B.eyebrow || 'VALTHR PRESENTS', 'rv-eyebrow'));
+      title.append(line(B.eyebrow || t('presents'), 'rv-eyebrow'));
       if (B.gameday && B.gameday.home && B.gameday.away) {
         title.append(h('div', { class: 'rv-intro__bar', 'aria-hidden': 'true' },
           h('span', { style: { background: B.gameday.homeColor } }), h('span', { style: { background: B.gameday.awayColor } })));
@@ -276,7 +276,7 @@
         logo ? h('img', { src: logo, alt: '' }) : null,
         h('span', { class: 'rv-score__name', style: { '--c': color } }, name));
       const s = h('div', { class: 'rv-score' }, team(gd.home, gd.homeColor, gd.homeLogo),
-        gd.homeScore !== '' && gd.homeScore != null ? h('div', { class: 'rv-score__pts', 'aria-label': `Final score ${gd.homeScore} to ${gd.awayScore}` }, String(gd.homeScore), h('i', null, '–'), String(gd.awayScore)) : h('div', { class: 'rv-score__pts' }, h('i', null, 'vs')),
+        gd.homeScore !== '' && gd.homeScore != null ? h('div', { class: 'rv-score__pts', 'aria-label': `${gd.homeScore}–${gd.awayScore}` }, String(gd.homeScore), h('i', null, '–'), String(gd.awayScore)) : h('div', { class: 'rv-score__pts' }, h('i', null, 'vs')),
         team(gd.away, gd.awayColor, gd.awayLogo));
       if (gd.competition) s.append(h('div', { class: 'rv-score__comp' }, gd.competition));
       s.querySelectorAll('.rv-score__name').forEach((n) => n.style.setProperty('--c', n.style.getPropertyValue('--c')));
@@ -290,12 +290,14 @@
       content.append(h('p', { class: 'rv-hero__label' }, B.collectionLabel));
     }
     content.append(h('div', { class: 'rv-hero__meta' },
-      [B.location, fmtDate(B.date), `${B.stats.count} photographs`, B.permissions.download ? fmtBytes(B.stats.bytes) : null]
+      [B.location, fmtDate(B.date), t('photos', B.stats.count), B.permissions.download ? fmtBytes(B.stats.bytes) : null]
         .filter(Boolean).map((t) => h('span', { class: 'rv-meta' }, t))));
     const el = h('header', { class: 'rv-hero' },
-      cover ? picture(cover, '100vw', { eager: true, cls: 'rv-hero__img is-loaded' }) : null,
+      // The hero is object-fit: cover, so on a tall phone it needs the width
+      // that fills the screen height, not just 100vw.
+      cover ? picture(cover, `${Math.ceil(Math.max(innerWidth, innerHeight * cover.w / cover.h))}px`, { eager: true, cls: 'rv-hero__img is-loaded' }) : null,
       content,
-      h('div', { class: 'rv-hero__cue', 'aria-hidden': 'true' }, 'Scroll'));
+      h('div', { class: 'rv-hero__cue', 'aria-hidden': 'true' }, t('scroll')));
     if (cover) el.querySelector('img').setAttribute('fetchpriority', 'high');
     if (!reduceMotion && cover) {
       const im = el.querySelector('img');
@@ -306,20 +308,23 @@
   }
 
   function note() {
-    return h('section', { class: 'rv-note', 'aria-label': 'A note from the photographer' },
-      h('p', { class: 'rv-eyebrow' }, B.clientName ? `For ${B.clientName}` : 'A note'),
+    return h('section', { class: 'rv-note', 'aria-label': t('aNote') },
+      h('p', { class: 'rv-eyebrow' }, B.clientName ? t('forName', B.clientName) : t('aNote')),
       h('div', null, h('p', null, B.message), h('div', { class: 'rv-note__sig' }, '— Valþór')));
   }
 
   function toolbar() {
-    const modes = h('div', { class: 'rv-modes', role: 'group', 'aria-label': 'Viewing mode' },
-      ['gallery', 'story', 'cinema'].map((m) => h('button', { type: 'button', 'aria-pressed': String(state.mode === m), 'data-mode': m, onclick: () => setMode(m) }, m.toUpperCase())));
+    const modes = h('div', { class: 'rv-modes', role: 'group', 'aria-label': t('viewingMode') },
+      ['gallery', 'story', 'cinema'].map((m) => h('button', { type: 'button', 'aria-pressed': String(state.mode === m), 'data-mode': m, onclick: () => setMode(m) }, t(`mode.${m}`).toUpperCase())));
     const actions = h('div', { class: 'rv-bar__actions' });
-    if (B.intro) actions.append(icon('replay', 'Replay the reveal', { onclick: () => { location.search = '?replay=1'; } }));
-    actions.append(icon('select', 'Select photographs', { 'aria-pressed': 'false', onclick: (e) => toggleSelecting(e.currentTarget) }));
-    if (B.permissions.zip) actions.append(icon('zip', 'Download all', { onclick: () => zipMenu(null) }));
+    if (B.role === 'guest') actions.append(h('span', { class: 'rv-badge' }, t('guestBadge')));
+    if (B.intro) actions.append(icon('replay', t('replay'), { onclick: () => { location.search = '?replay=1'; } }));
+    actions.append(icon('select', t('select'), { 'data-act': 'select', 'aria-pressed': 'false', onclick: (e) => toggleSelecting(e.currentTarget) }));
+    if (B.permissions.zip) actions.append(icon('zip', t('downloadAll'), { onclick: () => zipMenu(null) }));
+    const other = L === 'is' ? 'en' : 'is';
+    actions.append(h('button', { class: 'rv-lang', type: 'button', lang: other, 'aria-label': `${t('language')}: ${other === 'is' ? 'Íslenska' : 'English'}`, onclick: () => { const u = new URL(location.href); u.searchParams.set('lang', other); u.searchParams.delete('replay'); location.href = u.toString(); } }, other.toUpperCase()));
 
-    filtersEl = h('div', { class: 'rv-filters', role: 'toolbar', 'aria-label': 'Filter photographs' });
+    filtersEl = h('div', { class: 'rv-filters', role: 'toolbar', 'aria-label': t('selectionLabel') });
     renderFilters();
 
     return h('nav', { class: 'rv-bar', 'aria-label': 'Collection' },
@@ -333,23 +338,23 @@
   function renderFilters() {
     filtersEl.innerHTML = '';
     const chip = (label, pressed, onclick, n) => h('button', { class: 'rv-chip', type: 'button', 'aria-pressed': String(pressed), onclick }, label, n != null ? h('small', null, String(n)) : null);
-    filtersEl.append(chip('All', !state.cat && !state.favOnly, () => { state.cat = null; state.favOnly = false; refresh(); }, B.photos.length));
+    filtersEl.append(chip(t('all'), !state.cat && !state.favOnly, () => { state.cat = null; state.favOnly = false; refresh(); }, B.photos.length));
     for (const c of B.categories) filtersEl.append(chip(c, state.cat === c, () => { state.cat = state.cat === c ? null : c; refresh(); }, B.photos.filter((p) => p.cat === c).length));
-    favChip = chip('♥ Favourites', state.favOnly, () => { state.favOnly = !state.favOnly; refresh(); }, state.favs.size);
+    favChip = chip(`♥ ${t('favourites')}`, state.favOnly, () => { state.favOnly = !state.favOnly; refresh(); }, state.favs.size);
     filtersEl.append(favChip);
     if (state.mode === 'gallery') {
-      const sort = h('select', { class: 'rv-select', 'aria-label': 'Sort', onchange: (e) => { state.sort = e.target.value; renderMode(); } },
-        h('option', { value: 'order' }, 'Curated order'), h('option', { value: 'time' }, 'Time taken'), h('option', { value: 'name' }, 'Filename'));
+      const sort = h('select', { class: 'rv-select', 'aria-label': t('sortLabel'), onchange: (e) => { state.sort = e.target.value; renderMode(); } },
+        h('option', { value: 'order' }, t('sortCurated')), h('option', { value: 'time' }, t('sortTime')), h('option', { value: 'name' }, t('sortName')));
       sort.value = state.sort;
       filtersEl.append(sort);
       if (B.photos.length > 24) {
-        const search = h('input', { class: 'rv-search', type: 'search', placeholder: 'Filename', 'aria-label': 'Search by filename', value: state.q });
-        let t;
-        search.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => { state.q = search.value.trim(); renderMode(); }, 180); });
+        const search = h('input', { class: 'rv-search', type: 'search', placeholder: t('searchFilename'), 'aria-label': t('searchFilename'), value: state.q });
+        let st;
+        search.addEventListener('input', () => { clearTimeout(st); st = setTimeout(() => { state.q = search.value.trim(); renderMode(); }, 180); });
         filtersEl.append(search);
       }
     }
-    if (B.monoOption) filtersEl.append(chip('B&W', state.mono, () => { state.mono = !state.mono; document.body.classList.toggle('is-mono', state.mono); renderFilters(); }));
+    if (B.monoOption) filtersEl.append(chip(t('bw'), state.mono, () => { state.mono = !state.mono; document.body.classList.toggle('is-mono', state.mono); renderFilters(); }));
   }
   function updateFavChip() { if (favChip) favChip.querySelector('small').textContent = state.favs.size; }
   function refresh() { renderFilters(); renderMode(); }
@@ -371,7 +376,7 @@
     main.innerHTML = '';
     const list = visible();
     if (!list.length) {
-      main.append(h('p', { class: 'rv-empty' }, state.favOnly ? 'No favourites yet. Tap ♥ on a photograph to keep it here.' : 'No photographs match.'));
+      main.append(h('p', { class: 'rv-empty' }, state.favOnly ? t('noFavourites') : t('noMatch')));
       return;
     }
     if (state.mode === 'story' && !state.q) renderStory(list); else renderGallery(list);
@@ -413,23 +418,23 @@
   }
   function tile(p, w, hgt, list) {
     const fav = state.favs.has(p.id);
-    const t = h('div', {
+    const el = h('div', {
       class: `rv-tile${fav ? ' is-fav' : ''}${state.selected.has(p.id) ? ' is-selected' : ''}`,
       'data-id': p.id, style: { width: `${w}px`, height: `${hgt}px`, backgroundColor: p.c || '' },
-      role: 'button', tabindex: '0', 'aria-label': `Open photograph ${p.i + 1}${p.cat ? `, ${p.cat}` : ''}`,
+      role: 'button', tabindex: '0', 'aria-label': `${t('openPhoto', p.i + 1)}${p.cat ? `, ${p.cat}` : ''}`,
     });
-    t.append(picture(p, `${w}px`));
-    t.append(h('span', { class: 'rv-tile__check', 'aria-hidden': 'true' }));
-    const favBtn = icon('heart', 'Favourite', { 'data-fav': p.id, 'aria-pressed': String(fav), class: `rv-icon${fav ? ' is-on' : ''}` });
+    el.append(picture(p, `${w}px`));
+    el.append(h('span', { class: 'rv-tile__check', 'aria-hidden': 'true' }));
+    const favBtn = icon('heart', t('favourite'), { 'data-fav': p.id, 'aria-pressed': String(fav), class: `rv-icon${fav ? ' is-on' : ''}` });
     favBtn.addEventListener('click', (e) => { e.stopPropagation(); toggleFav(p.id); });
-    t.append(h('div', { class: 'rv-tile__ui' }, favBtn));
+    el.append(h('div', { class: 'rv-tile__ui' }, favBtn));
     const open = () => {
-      if (state.selecting) return toggleSelect(p.id, t);
+      if (state.selecting) return toggleSelect(p.id, el);
       openLightbox(list, list.indexOf(p));
     };
-    t.addEventListener('click', open);
-    t.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
-    return t;
+    el.addEventListener('click', open);
+    el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
+    return el;
   }
 
   // -------------------------------------------------------------- selection
@@ -452,11 +457,11 @@
     selbar = null;
     if (!state.selecting) return;
     const n = state.selected.size;
-    selbar = h('div', { class: 'rv-selbar', role: 'region', 'aria-label': 'Selection' },
-      h('span', { class: 'rv-selbar__n' }, `${n} selected`),
-      h('button', { class: 'rv-btn', type: 'button', disabled: !n, onclick: () => { state.selected.forEach((id) => toggleFav(id, true)); toast(`${n} added to favourites`); } }, '♥'),
-      B.permissions.zip ? h('button', { class: 'rv-btn', type: 'button', disabled: !n, onclick: () => zipMenu([...state.selected]) }, 'Download') : null,
-      h('button', { class: 'rv-btn', type: 'button', onclick: () => { const b = document.querySelector('.rv-bar [aria-label="Select photographs"]'); toggleSelecting(b); } }, 'Done'));
+    selbar = h('div', { class: 'rv-selbar', role: 'region', 'aria-label': t('selectionLabel') },
+      h('span', { class: 'rv-selbar__n' }, t('selectedN', n)),
+      h('button', { class: 'rv-btn', type: 'button', disabled: !n, 'aria-label': t('favourite'), onclick: () => { state.selected.forEach((id) => toggleFav(id, true)); toast(t('addedFavN', n)); } }, '♥'),
+      B.permissions.zip ? h('button', { class: 'rv-btn', type: 'button', disabled: !n, onclick: () => zipMenu([...state.selected]) }, t('download')) : null,
+      h('button', { class: 'rv-btn', type: 'button', onclick: () => toggleSelecting(document.querySelector('.rv-bar [data-act="select"]')) }, t('done')));
     document.body.append(selbar);
   }
 
@@ -475,7 +480,7 @@
     const fig = (id, sizes) => {
       const p = byId.get(id);
       n++;
-      const f = h('figure', { class: 'rv-reveal', style: { aspectRatio: `${p.w} / ${p.h}`, backgroundColor: p.c || '' }, tabindex: '0', role: 'button', 'aria-label': `Open photograph ${p.i + 1}` },
+      const f = h('figure', { class: 'rv-reveal', style: { aspectRatio: `${p.w} / ${p.h}`, backgroundColor: p.c || '' }, tabindex: '0', role: 'button', 'aria-label': t('openPhoto', p.i + 1) },
         picture(p, sizes), h('figcaption', { class: 'rv-num' }, String(n).padStart(3, '0')));
       const open = () => openLightbox(list, list.indexOf(p));
       f.addEventListener('click', open);
@@ -489,7 +494,7 @@
         case 'quote':
           chapter++;
           el = h('section', { class: 'rv-s-quote rv-reveal' },
-            h('p', { class: 'rv-eyebrow' }, B.chapters ? `Chapter ${String(chapter).padStart(2, '0')}` : `${String(chapter).padStart(2, '0')}`),
+            h('p', { class: 'rv-eyebrow' }, B.chapters ? `${t('chapter')} ${String(chapter).padStart(2, '0')}` : `${String(chapter).padStart(2, '0')}`),
             h('h2', { class: 'rv-display' }, b.text));
           break;
         case 'full': el = h('section', { class: 'rv-s-full' }, fig(b.ids[0], '100vw')); break;
@@ -505,9 +510,9 @@
       story.append(el);
     }
     story.append(h('section', { class: 'rv-s-quote rv-s-quote--end rv-reveal' },
-      h('p', { class: 'rv-eyebrow' }, `${list.length} photographs`),
-      h('h2', { class: 'rv-display' }, B.template === 'gameday' ? 'Full time.' : 'Fin.'),
-      h('button', { class: 'rv-btn', type: 'button', onclick: () => setMode('gallery') }, 'View all as gallery')));
+      h('p', { class: 'rv-eyebrow' }, t('photos', list.length)),
+      h('h2', { class: 'rv-display' }, B.template === 'gameday' ? t('end.gameday') : t('end')),
+      h('button', { class: 'rv-btn', type: 'button', onclick: () => setMode('gallery') }, t('viewAllGallery'))));
     main.append(story);
     observeReveal(story);
   }
@@ -532,16 +537,16 @@
     const count = h('span', { class: 'rv-lb__count', 'aria-live': 'polite' });
     const name = h('span', { class: 'rv-lb__name' });
     const exif = h('span', { class: 'rv-lb__exif' });
-    const favBtn = icon('heart', 'Favourite (F)');
+    const favBtn = icon('heart', `${t('favourite')} (F)`);
     const top = h('div', { class: 'rv-lb__top' }, count);
-    if (B.permissions.social) top.append(icon('studio', 'Social Studio', { onclick: () => window.RevealStudio && RevealStudio.open({ boot: B, api: API, photoId: list[i].id, favs: [...state.favs], selected: [...state.selected] }) }));
-    if (B.permissions.share) top.append(icon('share', 'Share', { onclick: () => share(list[i]) }));
-    if (B.permissions.download) top.append(icon('down', 'Download (D)', { onclick: () => downloadMenu(list[i]) }));
-    top.append(favBtn, icon('close', 'Close (Esc)', { onclick: close }));
-    const lb = h('div', { class: 'rv-lb', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Photograph viewer' },
+    if (B.permissions.social) top.append(icon('studio', t('studio'), { onclick: () => ensureDownloads().then((ok) => ok && window.RevealStudio && RevealStudio.open({ boot: B, api: API, photoId: list[i].id, favs: [...state.favs], selected: [...state.selected] })) }));
+    if (B.permissions.share) top.append(icon('share', t('share'), { onclick: () => share(list[i]) }));
+    if (B.permissions.download) top.append(icon('down', `${t('download')} (D)`, { onclick: () => downloadMenu(list[i]) }));
+    top.append(favBtn, icon('close', `${t('close')} (Esc)`, { onclick: close }));
+    const lb = h('div', { class: 'rv-lb', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('viewer') },
       top, stage,
-      h('button', { class: 'rv-lb__nav rv-lb__nav--prev', type: 'button', 'aria-label': 'Previous', html: `<svg viewBox="0 0 24 24">${ICON.left}</svg>`, onclick: () => go(-1) }),
-      h('button', { class: 'rv-lb__nav rv-lb__nav--next', type: 'button', 'aria-label': 'Next', html: `<svg viewBox="0 0 24 24">${ICON.right}</svg>`, onclick: () => go(1) }),
+      h('button', { class: 'rv-lb__nav rv-lb__nav--prev', type: 'button', 'aria-label': t('previous'), html: `<svg viewBox="0 0 24 24">${ICON.left}</svg>`, onclick: () => go(-1) }),
+      h('button', { class: 'rv-lb__nav rv-lb__nav--next', type: 'button', 'aria-label': t('next'), html: `<svg viewBox="0 0 24 24">${ICON.right}</svg>`, onclick: () => go(1) }),
       h('div', { class: 'rv-lb__bottom' }, h('div', { class: 'rv-lb__info' }, name, exif)));
     stage.append(lb.querySelector('.rv-lb__nav--prev'), lb.querySelector('.rv-lb__nav--next'));
     document.body.append(lb);
@@ -554,7 +559,7 @@
       slide.innerHTML = '';
       const p = list[idx];
       if (!p) return;
-      const el = h('img', { srcset: srcset(p), sizes: '100vw', src: img(p.id, 'lg'), alt: `Photograph ${p.i + 1}`, draggable: 'false' });
+      const el = h('img', { srcset: srcset(p), sizes: '100vw', src: img(p.id, 'lg'), alt: t('photoN', p.i + 1), draggable: 'false' });
       slide.append(el);
     }
     function syncFav() {
@@ -673,8 +678,8 @@
       removeEventListener('keydown', onKey);
       lb.remove();
       document.body.classList.remove('is-locked');
-      const t = document.querySelector(`.rv-tile[data-id="${list[i].id}"]`);
-      if (t) { t.scrollIntoView({ block: 'nearest' }); t.focus({ preventScroll: true }); } else if (prevFocus) prevFocus.focus({ preventScroll: true });
+      const tl = document.querySelector(`.rv-tile[data-id="${list[i].id}"]`);
+      if (tl) { tl.scrollIntoView({ block: 'nearest' }); tl.focus({ preventScroll: true }); } else if (prevFocus) prevFocus.focus({ preventScroll: true });
     }
     render();
   }
@@ -690,10 +695,11 @@
   function sheet(title, items) {
     const veil = h('div', { class: 'rv-veil' });
     const s = h('div', { class: 'rv-sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': title });
-    const close = () => { veil.remove(); s.remove(); removeEventListener('keydown', onKey); };
+    const close = () => { veil.remove(); s.remove(); removeEventListener('keydown', onKey, true); };
     const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
     veil.addEventListener('click', close);
-    s.append(h('div', { class: 'rv-sheet__title' }, title, icon('close', 'Close', { onclick: close })));
+    s.append(h('div', { class: 'rv-sheet__title' }, title, icon('close', t('close'), { onclick: close })));
+    if (typeof items === 'function') { items(s, close); items = []; }
     items.forEach((it) => {
       const el = it.href
         ? h('a', { class: 'rv-sheet__item', href: it.href, download: '' }, h('span', null, it.label), h('small', null, it.note || ''))
@@ -704,28 +710,30 @@
     const host = document.querySelector('.rv-lb, .rv-cinema') || document.body;
     host.append(veil, s);
     addEventListener('keydown', onKey, true);
-    s.querySelector('.rv-sheet__item')?.focus();
+    (s.querySelector('input, textarea') || s.querySelector('.rv-sheet__item'))?.focus();
     const origClose = close;
     return origClose;
   }
 
-  function downloadMenu(p) {
+  async function downloadMenu(p) {
+    if (!(await ensureDownloads())) return;
     const items = B.permissions.formats.map((f) => {
-      if (f.w) return { label: f.label, note: `${f.w} × ${f.h} · adjust crop`, onclick: () => window.RevealStudio && RevealStudio.crop({ boot: B, api: API, photo: p, format: f }) };
+      if (f.w) return { label: f.label, note: `${f.w} × ${f.h} · ${t('adjustCrop')}`, onclick: () => window.RevealStudio && RevealStudio.crop({ boot: B, api: API, photo: p, format: f }) };
       const note = f.id === 'original' ? `${p.w} × ${p.h}` : f.note;
       return { label: f.label, note, href: `${API}/download/${p.id}?f=${f.id}` };
     });
-    sheet('Download', items);
+    sheet(t('download'), items);
   }
 
-  function zipMenu(ids) {
+  async function zipMenu(ids) {
+    if (!(await ensureDownloads())) return;
     const n = ids ? ids.length : B.photos.length;
     const fmts = B.permissions.formats.map((f) => f.id);
     const items = [];
-    if (fmts.includes('original')) items.push({ label: 'Original files', note: `${n} photographs${ids ? '' : ` · ${fmtBytes(B.stats.bytes)}`}`, onclick: () => submitZip(ids, 'original') });
-    if (fmts.includes('web')) items.push({ label: 'Web resolution', note: `${n} photographs · 2048 px`, onclick: () => submitZip(ids, 'web') });
-    if (!items.length) return toast('Downloads are turned off for this collection.');
-    sheet(ids ? 'Download selection' : 'Download all', items);
+    if (fmts.includes('original')) items.push({ label: t('originalFiles'), note: `${t('photos', n)}${ids ? '' : ` · ${fmtBytes(B.stats.bytes)}`}`, onclick: () => submitZip(ids, 'original') });
+    if (fmts.includes('web')) items.push({ label: t('webRes'), note: `${t('photos', n)} · 2048 px`, onclick: () => submitZip(ids, 'web') });
+    if (!items.length) return toast(t('downloadsOff'));
+    sheet(ids ? t('downloadSelection') : t('downloadAll'), items);
   }
   function submitZip(ids, f) {
     const form = h('form', { method: 'post', action: `${API}/zip`, style: { display: 'none' } },
@@ -734,7 +742,7 @@
     document.body.append(form);
     form.submit();
     form.remove();
-    toast('Preparing your ZIP. The download starts in a moment.');
+    toast(t('zipPreparing'));
   }
 
   async function share(p) {
@@ -743,12 +751,108 @@
       if (!r.ok) throw new Error();
       const { url } = await r.json();
       if (navigator.share) {
-        await navigator.share({ title: B.title, text: `${B.title} — photography by VALTHR`, url }).catch(() => {});
+        await navigator.share({ title: B.title, text: `${B.title} — VALTHR`, url }).catch(() => {});
       } else {
         await navigator.clipboard.writeText(url);
-        toast('Link copied');
+        toast(t('linkCopied'));
       }
-    } catch { toast('Sharing is not available for this photograph.'); }
+    } catch { toast(t('shareUnavailable')); }
+  }
+
+  // ----------------------------------------------------------- download PIN
+  // Resolves true once downloads are allowed. Asks for the PIN at most once.
+  function ensureDownloads() {
+    if (!B.permissions.downloadLocked) return Promise.resolve(true);
+    return new Promise((resolve) => {
+      let done = false;
+      const finish = (v) => { if (!done) { done = true; resolve(v); } };
+      const close = sheet(t('dl.title'), (s, closeSheet) => {
+        const err = h('p', { class: 'rv-form__err', role: 'alert' });
+        const input = h('input', { class: 'rv-input', type: 'text', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: '12', 'aria-label': t('dl.title') });
+        const form = h('form', { class: 'rv-form' }, h('p', { class: 'rv-form__text' }, t('dl.text')), input, err,
+          h('button', { class: 'rv-btn rv-btn--solid', type: 'submit' }, t('dl.unlock')));
+        form.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          err.textContent = '';
+          const r = await post('/unlock-downloads', { pin: input.value }).catch(() => null);
+          if (r && r.ok) { B.permissions.downloadLocked = false; finish(true); closeSheet(); return; }
+          err.textContent = r && r.status === 429 ? t('tooMany') : t('dl.wrong');
+          input.select();
+        });
+        s.append(form);
+      });
+      // Closing the sheet any other way cancels.
+      const obs = new MutationObserver(() => { if (!document.querySelector('.rv-sheet')) { obs.disconnect(); finish(false); } });
+      obs.observe(document.body, { childList: true, subtree: true });
+      void close;
+    });
+  }
+
+  // --------------------------------------------------------------- proofing
+  let proofBar;
+  function proofCount() { return [...state.favs].filter((id) => byId.has(id)).length; }
+  function renderProofBar() {
+    const P = B.proofing;
+    if (!P) return;
+    const n = proofCount();
+    const mine = P.mine;
+    const over = P.limit && n > P.limit;
+    if (!proofBar) {
+      proofBar = h('div', { class: 'rv-proof', role: 'region', 'aria-label': t('proof.title') });
+      document.body.append(proofBar);
+      document.body.classList.add('has-proof');
+      // Stay out of the way while the hero fills the screen.
+      const heroEl = document.querySelector('.rv-hero');
+      if (heroEl && 'IntersectionObserver' in window) {
+        new IntersectionObserver(([en]) => proofBar.classList.toggle('is-away', en.intersectionRatio > 0.6), { threshold: [0, 0.6, 1] }).observe(heroEl);
+      }
+    }
+    proofBar.innerHTML = '';
+    proofBar.classList.toggle('is-over', !!over);
+    const info = h('div', { class: 'rv-proof__info' },
+      h('span', { class: 'rv-proof__n' }, `♥ ${t('proof.count', n, P.limit)}`),
+      mine && mine.locked ? h('small', null, t('proof.locked'))
+        : over ? h('small', null, P.allowExtra ? t('proof.over', n - P.limit) : t('proof.overBlocked', P.limit))
+        : mine ? h('small', null, t('proof.submitted', fmtDate(mine.submittedAt, { day: 'numeric', month: 'short' }), mine.count))
+        : P.instructions ? h('small', null, P.instructions) : null);
+    proofBar.append(info);
+    if (!(mine && mine.locked)) {
+      proofBar.append(h('button', { class: 'rv-btn rv-btn--solid', type: 'button', disabled: !n || (over && !P.allowExtra), onclick: submitSheet }, mine ? t('proof.resubmit') : t('proof.submit')));
+    }
+  }
+  function submitSheet() {
+    const P = B.proofing;
+    const n = proofCount();
+    if (!n) return toast(t('proof.empty'));
+    sheet(`${t('proof.title')} · ${t('proof.count', n, P.limit)}`, (s, closeSheet) => {
+      const mine = P.mine || {};
+      const name = h('input', { class: 'rv-input', name: 'name', required: true, maxlength: '120', autocomplete: 'name', value: mine.name || (B.role !== 'guest' && B.clientName) || '' });
+      const mail = h('input', { class: 'rv-input', name: 'email', type: 'email', maxlength: '200', autocomplete: 'email', value: mine.email || '' });
+      const note = h('textarea', { class: 'rv-input', name: 'note', rows: '3', maxlength: '2000', placeholder: t('proof.notePlaceholder') });
+      const err = h('p', { class: 'rv-form__err', role: 'alert' });
+      const field = (label, el) => h('label', { class: 'rv-field' }, h('span', null, label), el);
+      const btn = h('button', { class: 'rv-btn rv-btn--solid', type: 'submit' }, t('proof.send'));
+      const form = h('form', { class: 'rv-form' },
+        P.limit && n > P.limit && P.allowExtra ? h('p', { class: 'rv-form__text' }, `${t('proof.over', n - P.limit)} ${t('proof.extraNote')}`) : null,
+        field(t('proof.name'), name), field(t('proof.email'), mail), field(t('proof.note'), note), err, btn);
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        btn.disabled = true; err.textContent = '';
+        const r = await post('/selection', { name: name.value, email: mail.value, note: note.value, photoIds: [...state.favs].filter((id) => byId.has(id)) }).catch(() => null);
+        btn.disabled = false;
+        if (r && r.ok) {
+          P.mine = (await r.json()).mine;
+          closeSheet();
+          renderProofBar();
+          toast(t('proof.thanks'), 4200);
+          return;
+        }
+        const code = r ? (await r.json().catch(() => ({}))).error : '';
+        if (code === 'locked') { P.mine = Object.assign({}, P.mine, { locked: true }); closeSheet(); renderProofBar(); return; }
+        err.textContent = r && r.status === 429 ? t('tooMany') : code === 'over_limit' ? t('proof.overBlocked', P.limit) : code === 'empty' ? t('proof.empty') : t('studio.failed');
+      });
+      s.append(form);
+    });
   }
 
   // ----------------------------------------------------------------- cinema
@@ -760,19 +864,19 @@
     const stageEl = h('div', { class: 'rv-cinema__stage' });
     const bar = h('i');
     const count = h('span', { class: 'rv-cinema__count', 'aria-live': 'polite' });
-    const playBtn = icon(playing ? 'pause' : 'play', playing ? 'Pause' : 'Play', { onclick: () => setPlaying(!playing) });
-    const el = h('div', { class: 'rv-cinema', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Cinema' },
+    const playBtn = icon(playing ? 'pause' : 'play', playing ? t('pause') : t('play'), { onclick: () => setPlaying(!playing) });
+    const el = h('div', { class: 'rv-cinema', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('mode.cinema') },
       stageEl,
       h('div', { class: 'rv-cinema__ui' }, h('div', { class: 'rv-cinema__progress' }, bar), count,
-        icon('left', 'Previous', { onclick: () => go(-1) }), playBtn, icon('right', 'Next', { onclick: () => go(1) }),
-        document.fullscreenEnabled ? icon('full', 'Fullscreen', { onclick: () => document.fullscreenElement ? document.exitFullscreen() : el.requestFullscreen().catch(() => {}) }) : null,
-        icon('close', 'Close', { onclick: close })));
+        icon('left', t('previous'), { onclick: () => go(-1) }), playBtn, icon('right', t('next'), { onclick: () => go(1) }),
+        document.fullscreenEnabled ? icon('full', t('fullscreen'), { onclick: () => document.fullscreenElement ? document.exitFullscreen() : el.requestFullscreen().catch(() => {}) }) : null,
+        icon('close', t('close'), { onclick: close })));
     document.body.append(el);
     playBtn.focus({ preventScroll: true });
     let current = null;
     function show() {
       const p = list[i];
-      const s = h('div', { class: 'rv-cinema__slide' }, h('img', { srcset: srcset(p), sizes: '100vw', src: img(p.id, 'lg'), alt: `Photograph ${p.i + 1}` }));
+      const s = h('div', { class: 'rv-cinema__slide' }, h('img', { srcset: srcset(p), sizes: '100vw', src: img(p.id, 'lg'), alt: t('photoN', p.i + 1) }));
       stageEl.append(s);
       const im = s.firstChild;
       const reveal = () => requestAnimationFrame(() => {
@@ -800,7 +904,7 @@
     function setPlaying(on) {
       playing = on;
       playBtn.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[on ? 'pause' : 'play']}</svg>`;
-      playBtn.setAttribute('aria-label', on ? 'Pause' : 'Play');
+      playBtn.setAttribute('aria-label', on ? t('pause') : t('play'));
       schedule();
     }
     const wake = () => { el.classList.remove('is-idle'); clearTimeout(idle); idle = setTimeout(() => el.classList.add('is-idle'), 2800); };
@@ -831,18 +935,18 @@
   // ----------------------------------------------------------------- footer
   function footer() {
     return h('footer', { class: 'rv-foot' },
-      h('p', { class: 'rv-display rv-foot__big' }, 'Photography', h('br'), 'by VALTHR'),
+      h('p', { class: 'rv-display rv-foot__big' }, ...(L === 'is' ? ['Ljósmyndir', h('br'), 'VALTHR'] : ['Photography', h('br'), 'by VALTHR'])),
       h('div', { class: 'rv-foot__row' },
-        h('div', { class: 'rv-meta' }, `${B.stats.count} photographs`, B.permissions.download ? ` · ${fmtBytes(B.stats.bytes)}` : ''),
+        h('div', { class: 'rv-meta' }, t('photos', B.stats.count), B.permissions.download ? ` · ${fmtBytes(B.stats.bytes)}` : ''),
         h('div', { class: 'rv-meta' },
           h('a', { href: `mailto:${B.contact.email}` }, B.contact.email), '  ·  ',
           h('a', { href: `tel:${B.contact.phone.replace(/\D/g, '')}` }, B.contact.phone), '  ·  ',
           h('a', { href: '/', target: '_blank', rel: 'noopener' }, B.contact.web)),
-        h('div', { class: 'rv-meta' }, h('a', { href: '/personuvernd' }, 'Privacy'))));
+        h('div', { class: 'rv-meta' }, h('a', { href: '/personuvernd' }, t('privacy')))));
   }
 
   // expose a small API for studio.js
-  window.Reveal = { boot: B, api: API, img, srcset, byId, h, icon, toast, post, sheet, toggleFav, state };
+  window.Reveal = { boot: B, api: API, img, srcset, byId, h, icon, toast, post, sheet, toggleFav, state, t, ensureDownloads };
 
   // ------------------------------------------------------------------ start
   (async function start() {
@@ -853,6 +957,7 @@
     } else {
       renderCollection();
     }
-    if (B.preview) toast('Preview — visits are not counted');
+    renderProofBar();
+    if (B.preview) toast(t('preview'));
   })();
 })();

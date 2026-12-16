@@ -147,3 +147,11 @@ button{background:none;border:0;cursor:pointer}
 
 .ad-toast{position:fixed;left:50%;bottom:76px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;font-size:13px;z-index:100;max-width:90vw}
 .ad-toast.is-err{background:var(--err);color:#fff}
+.ad-badge--hidden{top:6px;left:6px;right:auto;background:#7a2e2e;color:#f5f5f5}
+.ad-sel{border:1px solid var(--line);padding:18px;margin-bottom:16px;display:grid;gap:14px}
+.ad-sel__head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px}
+.ad-sel__note{margin:0;padding:10px 14px;border-left:2px solid var(--line);color:var(--muted);font-size:14px;white-space:pre-wrap}
+.ad-sel__strip{display:flex;gap:4px;overflow-x:auto;padding-bottom:4px}
+.ad-sel__strip img{height:84px;width:auto;flex:none;background:#151515}
+.ad-sel__actions{display:flex;gap:8px;flex-wrap:wrap}
+.ad-sel__files{font-size:12px;color:var(--muted);max-height:240px;overflow:auto;margin:8px 0 0}

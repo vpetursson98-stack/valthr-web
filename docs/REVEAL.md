@@ -19,7 +19,8 @@ Open `http://localhost:8080/admin/reveal`. The seed script prints client links.
 | Variable | Required | Purpose |
 |---|---|---|
 | `ADMIN_USER`, `ADMIN_PASS` | yes | Admin sign-in (same variables as the existing `/admin`) |
-| `REVEAL_SECRET` | yes in production | 32+ random bytes. Signs sessions, links and URLs. Changing it signs everyone out and breaks printed share links. |
+| `REVEAL_SECRET` | yes in production | 32+ random bytes. Signs sessions, links and URLs, and encrypts the readable PIN copies. If unset, one is generated into `REVEAL_DATA_DIR/secret.key`. Changing it signs everyone out, breaks printed share links and makes stored PINs unreadable in admin (they still work). |
+| `REVEAL_NOTIFY_EMAIL` | no | Where proofing selections are emailed. Defaults to the contact email. |
 | `REVEAL_DATA_DIR` | yes in production | Where the SQLite database (and local files) live. Point it at a Railway volume, e.g. `/data`. |
 | `PUBLIC_URL` | no | Defaults to `https://valthr.com`. Used in emails, QR codes and links. |
 | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` | recommended | Cloudflare R2. Setting `R2_BUCKET` switches storage to R2. `R2_ENDPOINT` overrides the endpoint for any S3-compatible store. |
@@ -57,6 +58,26 @@ Keep the bucket private (no public access, no r2.dev URL). Browsers upload strai
 - **Processing** is a job queue in SQLite. A worker in the same process runs sharp on libuv's thread pool, so requests are not blocked. Jobs survive restarts. After a batch finishes, the collection's cover, reveal frames and story layout are regenerated, except for anything set by hand.
 - **Access**: every image, download and ZIP request is authorised on the server, then redirected to a signed URL that expires in 15–30 minutes. Original files are never at a permanent public URL.
 - **Social crops and Social Studio** crop from the original on the server at exact output size; overlays are drawn in the browser on top of that.
+
+## Language, guests and proofing
+
+**Language.** Client-facing text is Icelandic by default (`public/reveal/i18n.js`, shared by browser and server). Each collection has a language under Details; visitors can switch with the IS/EN button, remembered in the `rv_lang` cookie. The gate page, emails, codes and printed card follow the collection language. Icelandic dates are formatted by hand because not every browser ships `is-IS` locale data. Admin stays in English.
+
+**Guest link.** Permissions → Guest link gives a collection a second link (`/reveal/<slug>/<guest token>`) with an optional guest PIN. Guests:
+- never see photographs marked *Hidden* in Photos (bulk "Hide from guests"); hidden IDs are left out of the page entirely and their URLs return 404
+- don't see the personal message
+- get at most the client's rights, intersected with the guest permissions (no originals or ZIP by default)
+
+Revoking the guest link doesn't touch the client link. A guest browser that later opens the client link is upgraded to host. Admin can preview with `?as=guest`. The guest link has its own QR and printed card under Deliver, and it goes in the delivery email.
+
+**Download PIN.** Optional (Permissions). Viewing stays open, but downloads, ZIP and Social Studio exports ask for the PIN once per browser (`rv_d_<id>` cookie, 30 days, rate limited). Use it to hold files until an invoice is paid.
+
+**Proofing.** Permissions → Proofing. The client marks favourites with ♥, and a bar shows "x / limit" and a *Senda val* button. Each submission:
+- stores name, optional email, note and photo IDs, one per browser, resubmittable
+- emails the photographer
+- appears under Selections, with *Copy filenames for Lightroom* (paste into Library → Filter → Text → Filename → Contains), CSV export, lock/unlock and delete
+
+When "allow extras" is off, the server refuses selections over the limit. A locked selection can't be changed by the client. Guests can submit only if "Guests can also submit" is on.
 
 ## Security model
 

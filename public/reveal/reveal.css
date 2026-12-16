@@ -304,3 +304,33 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
   .rv-reveal{clip-path:none;opacity:1;transform:none}
   .rv-cinema__slide img{transform:none!important}
 }
+
+/* ---- language, guest badge ---- */
+.rv-lang{min-width:38px;min-height:38px;border:1px solid var(--line);font-size:11px;letter-spacing:.2em;color:var(--muted);transition:color .2s,border-color .2s}
+.rv-lang:hover{color:var(--ink);border-color:var(--ink)}
+.rv-badge{font-size:10px;letter-spacing:.3em;text-transform:uppercase;color:var(--muted);border:1px solid var(--line);padding:6px 10px;align-self:center}
+
+/* ---- forms inside sheets ---- */
+.rv-form{display:grid;gap:16px;padding:4px 0 8px}
+.rv-form__text{color:var(--muted);font-size:14px;line-height:1.55;margin:0}
+.rv-form__err{color:#e07a6a;font-size:13px;margin:0;min-height:1em}
+.rv-form__err:empty{display:none}
+.rv-field{display:grid;gap:4px}
+.rv-field span{font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:var(--muted)}
+.rv-field .rv-input{font-size:16px;padding:10px 2px}
+textarea.rv-input{resize:vertical;min-height:72px;line-height:1.5}
+
+/* ---- proofing bar ---- */
+.rv-proof{position:fixed;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:18px;padding:10px 10px 10px 20px;background:var(--scrim);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--line);width:min(720px,calc(100% - 24px))}
+.rv-proof__info{display:grid;gap:3px;flex:1;min-width:0}
+.rv-proof__n{font-family:var(--display);font-size:20px;letter-spacing:.08em}
+.rv-proof__info small{color:var(--muted);font-size:12px;line-height:1.4;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.rv-proof.is-over{border-color:#8a5a3c}
+.rv-proof.is-over .rv-proof__n{color:#e0a26a}
+.rv-proof .rv-btn{flex:none}
+body.has-proof .rv-foot{padding-bottom:120px}
+body.has-proof .rv-selbar{bottom:96px}
+.rv-lb ~ .rv-proof,.rv-cinema ~ .rv-proof,body.is-locked .rv-proof{display:none}
+@media (max-width:720px){.rv-hero__cue{display:none}}
+.rv-proof{transition:transform .35s var(--ease),opacity .35s}
+.rv-proof.is-away{transform:translate(-50%,140%);opacity:0;pointer-events:none}

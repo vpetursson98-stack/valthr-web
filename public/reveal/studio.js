@@ -5,6 +5,7 @@
 (function () {
   'use strict';
   const R = () => window.Reveal;
+  const T = (k, ...a) => (window.Reveal && window.Reveal.t ? window.Reveal.t(k, ...a) : k);
 
   const TEMPLATES = {
     post: { label: 'Post', w: 1080, h: 1350 },
@@ -212,13 +213,13 @@
   // ------------------------------------------------------------ the editor
   function editor({ title, tpl, W, H, slots, onExport, panel, boot, mono }) {
     const { h, icon } = R();
-    const canvas = h('canvas', { 'aria-label': 'Preview. Drag to move the photograph, pinch or scroll to zoom.' });
-    const wrap = h('div', { class: 'rv-studio__canvaswrap' }, canvas, h('div', { class: 'rv-studio__hint' }, 'Drag to position · pinch or scroll to zoom'));
+    const canvas = h('canvas', { 'aria-label': T('studio.hint') });
+    const wrap = h('div', { class: 'rv-studio__canvaswrap' }, canvas, h('div', { class: 'rv-studio__hint' }, T('studio.hint')));
     const panelEl = h('div', { class: 'rv-studio__panel' });
-    const exportBtn = h('button', { class: 'rv-btn rv-btn--solid', type: 'button' }, 'Download');
-    const shareBtn = navigator.canShare ? h('button', { class: 'rv-btn', type: 'button' }, 'Save / share') : null;
+    const exportBtn = h('button', { class: 'rv-btn rv-btn--solid', type: 'button' }, T('studio.download'));
+    const shareBtn = navigator.canShare ? h('button', { class: 'rv-btn', type: 'button' }, T('studio.saveShare')) : null;
     const root = h('div', { class: 'rv-studio', role: 'dialog', 'aria-modal': 'true', 'aria-label': title },
-      h('div', { class: 'rv-studio__top' }, h('h2', null, title), icon('close', 'Close', { onclick: () => close() })),
+      h('div', { class: 'rv-studio__top' }, h('h2', null, title), icon('close', T('close'), { onclick: () => close() })),
       h('div', { class: 'rv-studio__body' }, wrap, panelEl),
       h('div', { class: 'rv-studio__foot' }, shareBtn, exportBtn));
     document.body.append(root);
@@ -317,13 +318,13 @@
       e.preventDefault(); draw();
     });
 
-    const zoomInput = h('input', { type: 'range', min: '1', max: '4', step: '0.01', value: '1', class: 'rv-studio__zoom', 'aria-label': 'Zoom' });
+    const zoomInput = h('input', { type: 'range', min: '1', max: '4', step: '0.01', value: '1', class: 'rv-studio__zoom', 'aria-label': T('studio.zoom') });
     zoomInput.addEventListener('input', () => { const s = st.slots[st.active]; if (s) { s.scale = Number(zoomInput.value); draw(); } });
     function syncZoom() { const s = st.slots[st.active]; zoomInput.value = s ? s.scale : 1; }
 
     function renderPanel() {
       panelEl.innerHTML = '';
-      panelEl.append(h('div', { class: 'rv-studio__group' }, h('span', { class: 'rv-label' }, 'Zoom'), zoomInput));
+      panelEl.append(h('div', { class: 'rv-studio__group' }, h('span', { class: 'rv-label' }, T('studio.zoom')), zoomInput));
       if (panel) panel(panelEl, st, { draw, size, renderPanel });
     }
 
@@ -335,8 +336,8 @@
 
     async function run(kind) {
       exportBtn.disabled = true; if (shareBtn) shareBtn.disabled = true;
-      const old = exportBtn.textContent; exportBtn.textContent = 'Rendering…';
-      try { await onExport(st, kind, assets); } catch (e) { console.error(e); R().toast('Export failed. Try again.'); }
+      const old = exportBtn.textContent; exportBtn.textContent = T('studio.rendering');
+      try { await onExport(st, kind, assets); } catch (e) { console.error(e); R().toast(T('studio.failed')); }
       exportBtn.disabled = false; if (shareBtn) shareBtn.disabled = false; exportBtn.textContent = old;
     }
     exportBtn.addEventListener('click', () => run('download'));
@@ -399,7 +400,7 @@
             return deliver(await r.blob(), `${photo.fn.replace(/\.[^.]+$/, '')}_${format.id}.jpg`, 'share');
           }
           const a = document.createElement('a'); a.href = url; a.download = ''; document.body.append(a); a.click(); a.remove();
-          R().toast('Rendering from the original file…');
+          R().toast(T('studio.renderingOriginal'));
         },
       });
       st.rects = () => [{ x: 0, y: 0, w: st.W, h: st.H }];
@@ -409,7 +410,7 @@
     async open({ boot, api, photoId, favs = [], selected = [] }) {
       const B = boot;
       const allowed = (B.permissions.socialTemplates || []).filter((t) => TEMPLATES[t] && (t !== 'matchday' || B.gameday));
-      if (!allowed.length) return R().toast('Social Studio is not enabled for this collection.');
+      if (!allowed.length) return R().toast(T('studio.notEnabled'));
       const br = B.permissions.branding || {};
       const startPhoto = R().byId.get(photoId) || B.photos[0];
       const pool = [...new Set([photoId, ...selected, ...favs, ...B.photos.slice(0, 60).map((p) => p.id)])].map((id) => R().byId.get(id)).filter(Boolean);
@@ -425,7 +426,7 @@
       await fontsReady();
 
       const st = editor({
-        title: 'Social Studio', tpl, W: TEMPLATES[tpl].w, H: TEMPLATES[tpl].h, slots: allSlots, boot, mono: R().state.mono,
+        title: T('studio.title'), tpl, W: TEMPLATES[tpl].w, H: TEMPLATES[tpl].h, slots: allSlots, boot, mono: R().state.mono,
         onExport: async (s, kind, assets) => {
           const blob = await exportCanvas(s, B, api, assets);
           await deliver(blob, `VALTHR_${B.slug}_${s.tpl}.jpg`, kind);
@@ -434,37 +435,37 @@
         panel: (el, s, ctl) => {
           const { h } = R();
           const chip = (label, on, fn) => h('button', { class: 'rv-chip', type: 'button', 'aria-pressed': String(on), onclick: fn }, label);
-          el.append(h('div', { class: 'rv-studio__group' }, h('span', { class: 'rv-label' }, 'Format'),
-            h('div', { class: 'rv-studio__opts' }, allowed.map((t) => chip(TEMPLATES[t].label, s.tpl === t, () => {
+          el.append(h('div', { class: 'rv-studio__group' }, h('span', { class: 'rv-label' }, T('studio.format')),
+            h('div', { class: 'rv-studio__opts' }, allowed.map((t) => chip(T(`studio.${t}`), s.tpl === t, () => {
               s.tpl = t; s.W = TEMPLATES[t].w; s.H = TEMPLATES[t].h; s.active = 0; ctl.renderPanel(); ctl.size();
             })))));
           if (s.tpl === 'collage') {
-            el.append(h('div', { class: 'rv-studio__group' }, h('span', { class: 'rv-label' }, 'Layout'),
-              h('div', { class: 'rv-studio__opts' }, chip('2 photos', state.collageN === 2, () => { state.collageN = 2; s.active = 0; ctl.renderPanel(); ctl.draw(); }),
-                chip('3 photos', state.collageN === 3, () => { state.collageN = 3; ctl.renderPanel(); ctl.draw(); }))));
+            el.append(h('div', { class: 'rv-studio__group' }, h('span', { class: 'rv-label' }, T('studio.layout')),
+              h('div', { class: 'rv-studio__opts' }, chip(T('studio.photos2'), state.collageN === 2, () => { state.collageN = 2; s.active = 0; ctl.renderPanel(); ctl.draw(); }),
+                chip(T('studio.photos3'), state.collageN === 3, () => { state.collageN = 3; ctl.renderPanel(); ctl.draw(); }))));
           }
           const thumbs = h('div', { class: 'rv-studio__thumbs' }, pool.slice(0, 60).map((p) => {
-            const b = h('button', { type: 'button', 'aria-pressed': String(s.slots[s.active].photo.id === p.id), 'aria-label': `Use photograph ${p.i + 1}` },
+            const b = h('button', { type: 'button', 'aria-pressed': String(s.slots[s.active].photo.id === p.id), 'aria-label': T('studio.usePhoto', p.i + 1) },
               h('img', { src: R().img(p.id, 'thumb'), alt: '', loading: 'lazy' }));
             b.addEventListener('click', () => { s.slots[s.active] = mk(p); ctl.renderPanel(); ctl.draw(); });
             return b;
           }));
-          el.append(h('div', { class: 'rv-studio__group' }, h('span', { class: 'rv-label' }, s.rects().length > 1 ? `Photograph for frame ${s.active + 1} · tap a frame to switch` : 'Photograph'), thumbs));
+          el.append(h('div', { class: 'rv-studio__group' }, h('span', { class: 'rv-label' }, s.rects().length > 1 ? T('studio.frameHint', s.active + 1) : T('studio.photograph')), thumbs));
           const toggle = (key, label) => {
             const input = h('input', { type: 'checkbox' }); input.checked = !!opts[key];
             input.addEventListener('change', () => { opts[key] = input.checked; ctl.renderPanel(); ctl.draw(); });
             return h('label', { class: 'rv-studio__toggle' }, h('span', null, label), input);
           };
-          const tg = h('div', { class: 'rv-studio__group' }, h('span', { class: 'rv-label' }, 'Elements'));
-          if (br.title !== false) tg.append(toggle('title', B.gameday && B.gameday.home ? 'Teams' : 'Title'));
-          if (B.gameday && br.score !== false && B.gameday.homeScore !== '') tg.append(toggle('score', 'Score'));
-          if (B.gameday && br.logos !== false && (B.gameday.homeLogo || B.gameday.awayLogo)) tg.append(toggle('logos', 'Club logos'));
-          if (B.gameday && br.colors !== false) tg.append(toggle('colors', 'Team colours'));
-          if (br.text !== false) tg.append(toggle('text', 'Custom text'));
-          if (br.valthr !== false) tg.append(toggle('valthr', 'VALTHR mark'));
+          const tg = h('div', { class: 'rv-studio__group' }, h('span', { class: 'rv-label' }, T('studio.elements')));
+          if (br.title !== false) tg.append(toggle('title', B.gameday && B.gameday.home ? T('studio.teams') : T('studio.titleEl')));
+          if (B.gameday && br.score !== false && B.gameday.homeScore !== '') tg.append(toggle('score', T('studio.score')));
+          if (B.gameday && br.logos !== false && (B.gameday.homeLogo || B.gameday.awayLogo)) tg.append(toggle('logos', T('studio.logos')));
+          if (B.gameday && br.colors !== false) tg.append(toggle('colors', T('studio.colours')));
+          if (br.text !== false) tg.append(toggle('text', T('studio.customText')));
+          if (br.valthr !== false) tg.append(toggle('valthr', T('studio.mark')));
           el.append(tg);
           if (opts.text) {
-            const t = h('input', { class: 'rv-studio__text', maxlength: '48', placeholder: 'e.g. MATCHDAY 12', value: state.text, 'aria-label': 'Custom text' });
+            const t = h('input', { class: 'rv-studio__text', maxlength: '48', placeholder: B.template === 'gameday' ? 'MATCHDAY 12' : T('studio.placeholder'), value: state.text, 'aria-label': T('studio.customText') });
             t.addEventListener('input', () => { state.text = t.value; s.text = t.value; ctl.draw(); });
             el.append(t);
           }

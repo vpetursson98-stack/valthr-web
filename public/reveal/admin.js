@@ -133,6 +133,7 @@
       h('div', null, h('p', { class: 'ad-eyebrow' }, [tName, C.status].join(' · ')), h('h1', { class: 'ad-h1' }, C.title)),
       h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
         h('a', { class: 'ad-btn', href: `${C.previewUrl}?replay=1`, target: '_blank' }, 'Open as client ↗'),
+        C.settings.proofing.enabled ? link(`/c/${id}/selections`, { class: 'ad-btn' }, 'Selections') : null,
         link(`/c/${id}/analytics`, { class: 'ad-btn' }, 'Analytics'))));
     const done = {
       details: !!(C.client_name || C.event_date), photos: PHOTOS.length > 0, design: true,
@@ -142,7 +143,7 @@
       link(`/c/${id}/${k}`, { 'aria-current': step === k ? 'page' : null, class: done[k] ? 'is-done' : '' }, h('b', null, String(i + 1)), label))));
     const body = h('section');
     wrap.append(body);
-    const views = { details, photos, design, highlights, permissions, preview, publish, deliver, analytics };
+    const views = { details, photos, design, highlights, permissions, preview, publish, deliver, analytics, selections };
     await (views[step] || photos)(body);
   }
 
@@ -169,10 +170,13 @@
       const fd = new FormData(form);
       const patch = Object.fromEntries(fd.entries());
       patch.expires_at = patch.expires_at || null;
+      patch.settings = { lang: patch.lang };
+      delete patch.lang;
       await save(patch);
     } },
     field('Collection title', inp('title', { required: true }), { cls: 'ad-field--full', hint: 'Shown large in the reveal. For Game Day the team names come from Design.' }),
     field('Collection label', inp('subtitle', { placeholder: 'THE GAME DAY COLLECTION' }), { hint: 'Leave empty to use the template default.' }),
+    field('Client language', h('select', { name: 'lang' }, h('option', { value: 'is' }, 'Íslenska'), h('option', { value: 'en' }, 'English')), { hint: 'Collection, gate page, email and card. Visitors can switch with the IS/EN button.' }),
     field('Link name', inp('slug'), { hint: `valthr.com/reveal/${C.slug}/… — the secret part after it is added automatically.` }),
     h('div', { class: 'ad-section ad-label' }, 'Client'),
     field('Client name', inp('client_name'), { cls: 'ad-field--4' }),
@@ -185,6 +189,7 @@
     field('Personal message', h('textarea', { name: 'message', value: v('message') }), { cls: 'ad-field--full', hint: 'Appears in the collection (Signature and Event show it as a full page) and in the delivery email.' }),
     field('Expires', h('input', { type: 'date', name: 'expires_at', value: expires }), { hint: 'After this date the link shows a closed page. Leave empty for no expiry.' }),
     saveBar());
+    form.querySelector('[name=lang]').value = C.settings.lang || 'is';
     body.append(form);
   }
 
@@ -223,7 +228,8 @@
       const ready = PHOTOS.filter((p) => p.status === 'ready').length;
       const processing = PHOTOS.filter((p) => p.status === 'queued' || p.status === 'processing' || p.status === 'uploading').length;
       const failed = PHOTOS.filter((p) => p.status === 'failed').length;
-      tools.append(h('span', null, `${PHOTOS.length} photos`), h('span', { class: 'ad-muted' }, `${ready} ready${processing ? ` · ${processing} processing` : ''}`));
+      const hiddenN = PHOTOS.filter((p) => p.hidden).length;
+      tools.append(h('span', null, `${PHOTOS.length} photos`), h('span', { class: 'ad-muted' }, `${ready} ready${processing ? ` · ${processing} processing` : ''}${hiddenN ? ` · ${hiddenN} hidden from guests` : ''}`));
       if (failed) tools.append(h('button', { class: 'ad-btn ad-btn--sm ad-btn--danger', onclick: async () => { await api(`/collections/${C.id}/photos/retry`, { method: 'POST', body: {} }); refresh(); } }, `Retry ${failed} failed`));
       tools.append(h('span', { class: 'sp' }));
       if (sel.size) {
@@ -237,7 +243,14 @@
           PHOTOS.forEach((p) => { if (sel.has(p.id)) p.category = category; });
           toast(`${sel.size} updated`); renderGrid(); renderTools();
         });
+        const setHidden = async (hidden) => {
+          await api(`/collections/${C.id}/photos/update`, { method: 'POST', body: { ids: [...sel], hidden } });
+          PHOTOS.forEach((p) => { if (sel.has(p.id)) p.hidden = hidden; });
+          toast(hidden ? `${sel.size} hidden from guests` : `${sel.size} visible to guests`); renderGrid(); renderTools();
+        };
+        const anyShown = PHOTOS.some((p) => sel.has(p.id) && !p.hidden);
         tools.append(h('span', null, `${sel.size} selected`), catSel,
+          h('button', { class: 'ad-btn ad-btn--sm', title: 'Guests on the guest link do not see hidden photographs. The client still does.', onclick: () => setHidden(anyShown) }, anyShown ? 'Hide from guests' : 'Show to guests'),
           h('button', { class: 'ad-btn ad-btn--sm', onclick: () => { sel.clear(); renderGrid(); renderTools(); } }, 'Clear'),
           h('button', { class: 'ad-btn ad-btn--sm ad-btn--danger', onclick: async () => {
             if (!confirm(`Delete ${sel.size} photographs? This removes the originals from storage.`)) return;
@@ -266,6 +279,7 @@
           p.thumb ? h('img', { src: p.thumb, alt: '', loading: 'lazy' }) : h('span', { class: `ad-ph__state${p.status === 'failed' ? ' ad-ph__state--failed' : ''}`, title: p.error || '' }, p.status),
           C.design.cover === p.id ? h('span', { class: 'ad-badge' }, 'Cover') : null,
           revealSet.has(p.id) ? h('span', { class: 'ad-badge ad-badge--reveal' }, 'Reveal') : null,
+          p.hidden ? h('span', { class: 'ad-badge ad-badge--hidden', title: 'Hidden from guests' }, 'Hidden') : null,
           h('div', { class: 'ad-ph__meta' }, h('span', null, p.filename), h('span', null, p.category || '')));
         el.addEventListener('click', (e) => {
           const ids = PHOTOS.map((x) => x.id);
@@ -569,6 +583,23 @@
           },
         },
       };
+      const gp = s.guestPermissions;
+      patch.settings.guest = { enabled: fd.get('guestEnabled') === 'on' };
+      patch.settings.guestPermissions = {
+        download: fd.get('g_download') === 'on', downloadOriginal: fd.get('g_downloadOriginal') === 'on', zip: fd.get('g_zip') === 'on',
+        share: fd.get('g_share') === 'on', social: fd.get('g_social') === 'on',
+        formats: fd.getAll('g_formats'), socialTemplates: gp.socialTemplates,
+      };
+      patch.settings.proofing = {
+        enabled: fd.get('pfEnabled') === 'on', limit: Number(fd.get('pfLimit')) || null, allowExtra: fd.get('pfExtra') === 'on',
+        guests: fd.get('pfGuests') === 'on', instructions: String(fd.get('pfInstructions') || '').trim(),
+      };
+      const gpin = String(fd.get('guestPin') || '').trim();
+      if (gpin) patch.guestPin = gpin;
+      if (fd.get('guestPinClear') === 'on') patch.guestPin = '';
+      const dpin = String(fd.get('downloadPin') || '').trim();
+      if (dpin) patch.downloadPin = dpin;
+      if (fd.get('downloadPinClear') === 'on') patch.downloadPin = '';
       const pin = String(fd.get('pin') || '').trim();
       if (patch.settings.privacy.access === 'pin') {
         if (pin) patch.pin = pin;
@@ -589,6 +620,8 @@
       field('PIN', h('input', { name: 'pin', placeholder: C.has_pin ? `Current: ${C.pin || 'set'} — type to change` : '4–8 digits', inputmode: 'numeric', maxlength: '12', autocomplete: 'off' }), { cls: 'ad-field--4' }),
       field('Allowed emails', h('input', { name: 'allowedEmails', value: (pv.allowedEmails || []).join(', ') }), { cls: 'ad-field--8', hint: 'For email access. The client email is always allowed.' }),
       h('div', { class: 'ad-field ad-field--full' }, h('label', null, 'Previews'), cb('watermark', 'on', 'Watermark all previews (originals stay clean)', pv.watermark)),
+      field('Download PIN', h('input', { name: 'downloadPin', placeholder: C.has_download_pin ? `Current: ${C.download_pin || 'set'} — type to change` : 'None', inputmode: 'numeric', maxlength: '12', autocomplete: 'off' }), { cls: 'ad-field--4', hint: 'Viewing stays open; downloading asks for this PIN once per browser. Use it to hold back files until the invoice is paid.' }),
+      C.has_download_pin ? h('div', { class: 'ad-field ad-field--4' }, h('label', null, '\u00a0'), cb('downloadPinClear', 'on', 'Remove download PIN', false)) : null,
       h('div', { class: 'ad-section ad-label' }, 'Downloads'),
       h('div', { class: 'ad-field' }, cb('download', 'on', 'Allow downloads', pm.download), cb('downloadOriginal', 'on', 'Allow original files', pm.downloadOriginal), cb('zip', 'on', 'Allow ZIP of all / selected', pm.zip)),
       h('div', { class: 'ad-field' }, h('label', null, 'Formats offered'), Object.entries(formats).map(([k, f]) => cb('formats', k, `${f.label}${f.w ? ` · ${f.w}×${f.h}` : ''}`, (pm.formats || []).includes(k)))),
@@ -597,6 +630,33 @@
         h('label', { style: { marginTop: '10px' } }, 'Templates'), Object.entries(META.social).map(([k, t]) => cb('socialTemplates', k, t.label, (pm.socialTemplates || []).includes(k)))),
       h('div', { class: 'ad-field' }, h('label', null, 'Branding options'),
         [['valthr', 'VALTHR mark'], ['logos', 'Club logos'], ['colors', 'Team colours'], ['title', 'Event title / teams'], ['score', 'Match score'], ['text', 'Custom text']].map(([k, l]) => cb('branding', k, l, (pm.branding || {})[k] !== false))),
+      h('div', { class: 'ad-section ad-label' }, 'Guest link'),
+      h('div', { class: 'ad-field ad-field--full' },
+        cb('guestEnabled', 'on', 'Give guests their own link', s.guest.enabled),
+        h('small', null, 'For weddings, parties and family events. Guests get a separate link with fewer rights, never see photographs you hide in Photos, and do not see the personal message. Revoking it does not affect the client link.')),
+      field('Guest PIN', h('input', { name: 'guestPin', placeholder: C.has_guest_pin ? `Current: ${C.guest_pin || 'set'} — type to change` : 'Optional', inputmode: 'numeric', maxlength: '12', autocomplete: 'off' }), { cls: 'ad-field--4', hint: 'Optional. Good when the guest QR is on tables at the venue.' }),
+      C.has_guest_pin ? h('div', { class: 'ad-field ad-field--4' }, h('label', null, '\u00a0'), cb('guestPinClear', 'on', 'Remove guest PIN', false)) : null,
+      h('div', { class: 'ad-field' }, h('label', null, 'Guests may'),
+        cb('g_download', 'on', 'Download', s.guestPermissions.download), cb('g_downloadOriginal', 'on', 'Download original files', s.guestPermissions.downloadOriginal),
+        cb('g_zip', 'on', 'Download ZIP', s.guestPermissions.zip), cb('g_share', 'on', 'Share single photographs', s.guestPermissions.share), cb('g_social', 'on', 'Use Social Studio', s.guestPermissions.social),
+        h('small', null, 'Never more than the client: anything switched off above stays off for guests.')),
+      h('div', { class: 'ad-field' }, h('label', null, 'Guest formats'), Object.entries(formats).map(([k, f]) => cb('g_formats', k, `${f.label}${f.w ? ` · ${f.w}×${f.h}` : ''}`, (s.guestPermissions.formats || []).includes(k)))),
+      C.guestLink ? h('div', { class: 'ad-field ad-field--full' },
+        h('div', { class: 'ad-linkbox' }, h('input', { class: 'ad-input', readonly: true, value: C.guestLink }), h('button', { type: 'button', class: 'ad-btn', onclick: () => copy(C.guestLink) }, 'Copy'),
+          h('button', { type: 'button', class: 'ad-btn ad-btn--danger', onclick: async () => {
+            if (!confirm('Revoke the guest link? Every guest loses access. The client link keeps working.')) return;
+            C = await api(`/collections/${C.id}/rotate-guest`, { method: 'POST', body: {} }); toast('New guest link created'); route();
+          } }, 'Revoke guest link')),
+        h('small', null, h('a', { href: `${C.previewUrl}?as=guest`, target: '_blank' }, 'Preview as a guest ↗'))) : null,
+      h('div', { class: 'ad-section ad-label' }, 'Proofing'),
+      h('div', { class: 'ad-field ad-field--full' },
+        cb('pfEnabled', 'on', 'Ask the client to choose photographs for retouching or an album', s.proofing.enabled),
+        h('small', null, 'The client marks favourites with ♥ and presses "Senda val". You get an email and the list appears under Selections, ready to paste into Lightroom.')),
+      field('Included in package', h('input', { name: 'pfLimit', type: 'number', min: '0', value: s.proofing.limit || '', placeholder: 'No limit' }), { cls: 'ad-field--4' }),
+      h('div', { class: 'ad-field ad-field--8' }, h('label', null, 'Rules'),
+        cb('pfExtra', 'on', 'Allow choosing more than the package (extras priced separately)', s.proofing.allowExtra !== false),
+        cb('pfGuests', 'on', 'Guests can also submit selections', s.proofing.guests)),
+      field('Instructions', h('input', { name: 'pfInstructions', value: s.proofing.instructions || '', maxlength: '200', placeholder: 't.d. Veldu 30 myndir í albúmið fyrir 1. júní' }), { cls: 'ad-field--full', hint: 'Shown in the selection bar. Write it in the client\'s language.' }),
       h('div', { class: 'ad-section ad-label' }, 'Link'),
       h('div', { class: 'ad-field ad-field--full' },
         h('div', { class: 'ad-linkbox' }, h('input', { class: 'ad-input', readonly: true, value: C.link }), h('button', { type: 'button', class: 'ad-btn', onclick: () => copy(C.link) }, 'Copy'),
@@ -684,7 +744,54 @@
           h('a', { class: 'ad-btn ad-btn--solid', href: `${BASE}/print/${C.id}/card`, target: '_blank' }, 'Open printable card')),
         h('p', { class: 'ad-label', style: { marginBottom: '8px' } }, 'Link'),
         h('div', { class: 'ad-linkbox' }, h('input', { class: 'ad-input', readonly: true, value: C.link }), h('button', { class: 'ad-btn', onclick: () => copy(C.link) }, 'Copy')),
-        C.settings.privacy.access === 'pin' && C.pin ? h('p', { style: { marginTop: '12px' } }, 'PIN: ', h('b', null, C.pin)) : null)));
+        C.settings.privacy.access === 'pin' && C.pin ? h('p', { style: { marginTop: '12px' } }, 'PIN: ', h('b', null, C.pin)) : null,
+        C.download_pin ? h('p', { style: { marginTop: '6px' } }, 'Download PIN: ', h('b', null, C.download_pin)) : null,
+        C.guestLink ? h('div', { style: { marginTop: '36px' } },
+          h('h2', { class: 'ad-h2', style: { marginBottom: '12px' } }, 'Guest link'),
+          h('div', { class: 'ad-qr' }, h('img', { src: `${BASE}/api/collections/${C.id}/qr.svg?link=guest`, alt: 'QR code for the guest link' })),
+          h('div', { style: { display: 'flex', gap: '8px', margin: '14px 0', flexWrap: 'wrap' } },
+            h('a', { class: 'ad-btn', href: `${BASE}/api/collections/${C.id}/qr.svg?light=1&link=guest`, download: `VALTHR_${C.slug}_guest_qr.svg` }, 'Download guest QR (SVG)'),
+            h('a', { class: 'ad-btn ad-btn--solid', href: `${BASE}/print/${C.id}/card?link=guest`, target: '_blank' }, 'Open guest card')),
+          h('div', { class: 'ad-linkbox' }, h('input', { class: 'ad-input', readonly: true, value: C.guestLink }), h('button', { class: 'ad-btn', onclick: () => copy(C.guestLink) }, 'Copy')),
+          C.guest_pin ? h('p', { style: { marginTop: '12px' } }, 'Guest PIN: ', h('b', null, C.guest_pin)) : null,
+          h('p', { class: 'ad-muted', style: { marginTop: '8px', fontSize: '12px' } }, 'The delivery email includes this link so the client can pass it on.')) : null)));
+  }
+
+  // --------------------------------------------------- selections
+  async function selections(body) {
+    const list = await api(`/collections/${C.id}/selections`);
+    const pf = C.settings.proofing;
+    body.append(h('div', { class: 'ad-head' },
+      h('div', null, h('h2', { class: 'ad-h2' }, 'Selections'),
+        h('p', { class: 'ad-muted' }, pf.enabled ? `Proofing is on${pf.limit ? ` · ${pf.limit} included` : ''}${pf.guests ? ' · guests can submit' : ''}.` : 'Proofing is off. Turn it on in Permissions.')),
+      link(`/c/${C.id}/permissions`, { class: 'ad-btn' }, 'Proofing settings')));
+    if (!list.length) { body.append(h('p', { class: 'ad-muted' }, 'No selections yet. They appear here as soon as someone presses "Senda val".')); return; }
+    for (const s of list) {
+      const over = pf.limit && s.count > pf.limit;
+      const card = h('article', { class: 'ad-sel' },
+        h('div', { class: 'ad-sel__head' },
+          h('div', null,
+            h('b', null, s.name), s.email ? h('a', { href: `mailto:${s.email}`, class: 'ad-muted', style: { marginLeft: '10px' } }, s.email) : null,
+            h('div', { class: 'ad-muted', style: { fontSize: '12px', marginTop: '4px' } },
+              `${s.count} photographs${over ? ` (${s.count - pf.limit} over package)` : ''} · ${new Date(s.submitted_at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}${s.versions > 1 ? ` · version ${s.versions}` : ''}`)),
+          h('span', { class: `ad-status ad-status--${s.status === 'locked' ? 'published' : 'draft'}` }, s.status === 'locked' ? 'locked' : 'open')),
+        s.note ? h('blockquote', { class: 'ad-sel__note' }, s.note) : null,
+        h('div', { class: 'ad-sel__strip' }, s.photos.map((p) => h('img', { src: p.thumb, alt: p.filename, title: p.filename, loading: 'lazy' }))),
+        h('div', { class: 'ad-sel__actions' },
+          h('button', { class: 'ad-btn ad-btn--solid ad-btn--sm', title: 'Lightroom Classic: Library → Filter → Text → Filename → Contains, then paste', onclick: () => copy(s.lightroom) }, 'Copy filenames for Lightroom'),
+          h('a', { class: 'ad-btn ad-btn--sm', href: `${BASE}/api/collections/${C.id}/selections/${s.id}/csv` }, 'CSV'),
+          h('button', { class: 'ad-btn ad-btn--sm', onclick: async () => {
+            await api(`/collections/${C.id}/selections/${s.id}/status`, { method: 'POST', body: { locked: s.status !== 'locked' } });
+            toast(s.status === 'locked' ? 'Unlocked: the client can change it again' : 'Locked: the client can no longer change it'); route();
+          } }, s.status === 'locked' ? 'Unlock' : 'Lock'),
+          h('button', { class: 'ad-btn ad-btn--sm ad-btn--danger', onclick: async () => {
+            if (!confirm(`Delete the selection from ${s.name}?`)) return;
+            await api(`/collections/${C.id}/selections/${s.id}`, { method: 'DELETE' }); route();
+          } }, 'Delete')),
+        h('details', null, h('summary', { class: 'ad-muted', style: { fontSize: '12px', cursor: 'pointer' } }, 'Filenames'),
+          h('pre', { class: 'ad-sel__files' }, s.photos.map((p) => p.filename).join('\n'))));
+      body.append(card);
+    }
   }
 
   // ---------------------------------------------------- analytics
@@ -693,7 +800,7 @@
     const tile = (label, value) => h('div', { class: 'ad-tile' }, h('span', { class: 'ad-label' }, label), h('b', null, String(value)));
     body.append(h('div', { class: 'ad-tiles' },
       tile('Visits', s.visits), tile('Unique visitors', s.unique), tile('Downloads', s.downloads), tile('ZIP downloads', s.zips),
-      tile('Shares', s.shares), tile('Last visit', s.last ? fmtDate(s.last) : '—'),
+      tile('Shares', s.shares), tile('Guest visits', s.guestVisits || 0), tile('Selections', s.selections || 0), tile('Last visit', s.last ? fmtDate(s.last) : '—'),
       tile('Originals', fmtBytes(s.storage.originals)), tile('Previews', fmtBytes(s.storage.derivatives))));
     const days = s.byDay.slice().reverse();
     const max = Math.max(1, ...days.map((d) => d.n));

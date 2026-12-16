@@ -47,15 +47,25 @@ async function make(input, opts = {}) {
   });
   const b = await make({ slug: 'signature-demo', template: 'signature', title: 'Anna & Jón', client_name: 'Anna', location: 'Reykjanes', event_date: '2026-08-02', message: 'A quiet evening by the sea. Thank you for trusting me with it.\nThese are yours to keep.' }, { pin: '2468', settings: { privacy: { access: 'pin' } } });
   const c3 = await make({ slug: 'classic-demo', template: 'classic', title: 'Njarðvík Open 2026', location: 'Njarðvík', event_date: '2026-10-05' });
+  // Wedding: Icelandic, guest link with its own PIN, proofing for the album.
+  const w = await make({ slug: 'brudkaup-demo', template: 'event', title: 'Sigga & Gunni', client_name: 'Sigga & Gunni', client_email: 'couple@example.com', location: 'Hótel Keflavík', event_date: '2026-06-20', message: 'Takk fyrir að bjóða mér að vera með ykkur á þessum degi.' }, {
+    categories: ['Athöfn', 'Veisla', 'Fjölskylda'],
+    settings: { lang: 'is', guest: { enabled: true }, proofing: { enabled: true, limit: 5, allowExtra: true, instructions: 'Veljið 5 myndir í albúmið.' } },
+  });
+  collections.update(w.id, { guestPin: '1357', downloadPin: '9999' });
+  // Hide the first two photographs from guests.
+  collections.photos(w.id).slice(0, 2).forEach((p) => db.prepare('UPDATE photos SET hidden = 1 WHERE id = ?').run(p.id));
 
   const wait = () => new Promise((r) => setTimeout(r, 500));
   while (db.prepare("SELECT COUNT(*) n FROM jobs WHERE status IN ('pending','running')").get().n) await wait();
   await new Promise((r) => setTimeout(r, 3200)); // let the debounced auto-design run
-  for (const c of [a, b, c3]) collections.autoDesign(c.id);
-  for (const c of [a, b, c3]) {
+  for (const c of [a, b, c3, w]) collections.autoDesign(c.id);
+  for (const c of [a, b, c3, w]) {
     const fresh = collections.get(c.id);
     console.log(`${fresh.template.padEnd(10)} http://localhost:${process.env.PORT || 8080}/reveal/${fresh.slug}/${fresh.access_token}`);
   }
-  console.log('signature PIN: 2468');
+  const wf = collections.get(w.id);
+  console.log(`guest      http://localhost:${process.env.PORT || 8080}/reveal/${wf.slug}/${wf.guest_token}`);
+  console.log('signature PIN: 2468 · wedding guest PIN: 1357 · wedding download PIN: 9999');
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });
