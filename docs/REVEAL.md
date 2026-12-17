@@ -159,4 +159,33 @@ When "allow extras" is off, the server refuses selections over the limit. A lock
 - **Story-mode chapter titles and Social Studio template labels** are in Icelandic or English per collection; category names are whatever the photographer types.
 - **Canvas `letterSpacing`/`fontStretch`** are missing in older Safari. Studio text there is drawn without tracking and Archivo is not condensed, so the export still matches its own preview but looks slightly different from Chrome.
 - Admin UI is in English; the public site is Icelandic.
-- `personuvernd.html` does not yet describe REVEAL's data handling (client names, emails, analytics cookie, retention). Update it before delivering to clients, especially for collections with children.
+- `personuvernd.html` has a draft describing REVEAL (needs your review: children in marketing, EEA transfers, the `rv_vid` statistics cookie).
+
+## Retention and automatic deletion
+
+`lib/reveal/retention.js`. Publishing sets `expires_at` to 365 days later if
+none is set; an empty expiry field in admin means the same default, never
+"keep forever". After expiry the link shows a closed page. 30 days later a
+sweep (on start and every 6 hours, as a job) deletes the collection: its
+storage prefix, photos, selections, favourites and events. Drafts untouched
+for 365 days are deleted too. The sweep also purges used email codes and
+finished jobs older than 30 days. Admin shows the deletion date in Details
+and Publish.
+
+Settings: `REVEAL_RETENTION_DAYS` (365), `REVEAL_DELETE_GRACE_DAYS` (30),
+`REVEAL_DRAFT_DAYS` (365), `REVEAL_AUTO_DELETE=off` to stop deletion. Deletion
+cannot be undone; keep your own archive.
+
+## GPS removal
+
+`lib/reveal/gps.js`, run first in the `process` job. The stored original is
+replaced with a copy without location:
+
+- JPEG: the EXIF GPS block is zeroed in place and GPS fields are cut from
+  XMP. Image data is copied byte for byte, camera and copyright fields stay.
+- PNG and WebP: EXIF chunks and any XMP holding GPS are dropped.
+- TIFF: rewritten losslessly (LZW) without metadata, ICC profile kept.
+
+If a position is still readable afterwards the job fails and the photo is
+marked failed, so it is never shown or downloaded. Photos uploaded before this
+existed are checked once at startup (`photos.gps_checked`).

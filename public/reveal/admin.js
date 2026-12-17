@@ -160,6 +160,14 @@
       h('button', { class: 'ad-btn ad-btn--solid', type: 'submit' }, label));
   }
 
+  // Every collection is deleted automatically: retention.js on the server.
+  function expiryHint() {
+    const r = C.retention || {};
+    const base = `After this date the link shows a closed page. Leave empty for ${r.retentionDays || 365} days after publishing.`;
+    if (!C.delete_at) return `${base} Automatic deletion is off on this server.`;
+    return `${base} Photos and all collection data are deleted automatically on ${fmtDate(C.delete_at)}${C.status === 'draft' ? ' if this draft is not touched again' : ` (${r.graceDays || 30} days after expiry)`}.`;
+  }
+
   // ------------------------------------------------------- 1 details
   function details(body) {
     const v = (k) => C[k] || '';
@@ -187,7 +195,7 @@
     field('Location', inp('location'), { cls: 'ad-field--4' }),
     field('Date', inp('event_date', { type: 'date' }), { cls: 'ad-field--4' }),
     field('Personal message', h('textarea', { name: 'message', value: v('message') }), { cls: 'ad-field--full', hint: 'Appears in the collection (Signature and Event show it as a full page) and in the delivery email.' }),
-    field('Expires', h('input', { type: 'date', name: 'expires_at', value: expires }), { hint: 'After this date the link shows a closed page. Leave empty for no expiry.' }),
+    field('Expires', h('input', { type: 'date', name: 'expires_at', value: expires }), { hint: expiryHint() }),
     saveBar());
     form.querySelector('[name=lang]').value = C.settings.lang || 'is';
     body.append(form);
@@ -762,7 +770,8 @@
       [C.template === 'sport' && !(C.settings.gameday.home && C.settings.gameday.away) ? 'warn' : 'ok', C.template === 'sport' ? `Teams: ${C.settings.gameday.home || '?'} — ${C.settings.gameday.away || '?'}` : 'Design set'],
       [(C.design.reveal || []).length >= 4 || !C.settings.intro ? 'ok' : 'warn', C.settings.intro ? `Intro: ${(C.design.reveal || []).length} photographs` : 'Intro off'],
       [pv.access === 'pin' && !C.has_pin ? 'err' : 'ok', `Access: ${{ link: 'private link', pin: 'link + PIN', email: 'link + email code', public: 'public' }[pv.access]}`],
-      [C.expires_at && C.expires_at < Date.now() ? 'err' : 'ok', C.expires_at ? `Expires ${fmtDate(C.expires_at)}` : 'No expiry date'],
+      [C.expires_at && C.expires_at < Date.now() ? 'err' : 'ok', C.expires_at ? `Expires ${fmtDate(C.expires_at)}` : `Expires ${(C.retention || {}).retentionDays || 365} days after publishing`],
+      [C.delete_at && C.delete_at - Date.now() < 30 * 864e5 ? 'warn' : 'ok', C.delete_at ? `Deleted automatically ${fmtDate(C.delete_at)}` : 'Automatic deletion off'],
     ];
     const act = (path, label, cls = 'ad-btn', confirmText) => h('button', { class: cls, onclick: async () => {
       if (confirmText && !confirm(confirmText)) return;
