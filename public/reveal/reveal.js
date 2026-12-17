@@ -14,7 +14,7 @@
   const L = B.lang || 'is';
   const t = (k, ...a) => I18N.t(L, k, ...a);
 
-  root.dataset.template = B.template;
+  root.dataset.type = B.type;
   if (B.gameday) {
     root.style.setProperty('--accent-a', B.gameday.homeColor || '#f5f5f5');
     root.style.setProperty('--accent-b', B.gameday.awayColor || '#8a8a8a');
@@ -125,127 +125,79 @@
   // =================================================================== INTRO
   const seenKey = `rv_seen_${B.id}`;
   const params = new URLSearchParams(location.search);
-  const wantIntro = B.intro && !reduceMotion && (params.has('replay') || !localStorage.getItem(seenKey)) && B.photos.length > 0;
+  // Reduced motion: no automatic intro, but an explicit replay plays a calm version.
+const wantIntro = B.intro && B.photos.length > 0 && (params.has('replay') || (!reduceMotion && !localStorage.getItem(seenKey)));
 
-  async function playIntro() {
+  async function playIntro(audio) {
     document.body.classList.add('is-locked');
-    const stage = h('div', { class: 'rv-intro__stage' });
-    const progress = h('div', { class: 'rv-intro__progress' });
-    let skipped = false;
-    let resolveSkip;
-    const skipP = new Promise((r) => { resolveSkip = r; });
-    const skip = () => { if (!skipped) { skipped = true; resolveSkip(); } };
-    const skipBtn = h('button', { class: 'rv-intro__skip', type: 'button', onclick: skip }, t('skipIntro'));
-    const intro = h('div', { class: 'rv-intro', role: 'dialog', 'aria-label': `${B.title} introduction`, 'aria-modal': 'true' }, stage, progress, skipBtn);
-    app.append(intro);
-    const onKey = (e) => { if (['Escape', 'Enter', ' '].includes(e.key)) { e.preventDefault(); skip(); } };
-    addEventListener('keydown', onKey);
-
-    const total = (B.introSeconds || 8) * 1000;
-    anim(progress, [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: total, easing: 'linear' });
-
-    // Frames start loading immediately, while the logo and title play.
-    const frameIds = (B.design.reveal && B.design.reveal.length ? B.design.reveal : B.photos.slice(0, 7).map((p) => p.id)).slice(0, 8);
-    const frameSrc = (id) => { const p = byId.get(id); return img(id, innerWidth > 1200 && p.o !== 'portrait' ? 'lg' : 'md'); };
-    const loaded = Promise.race([Promise.all(frameIds.map((id) => preload(frameSrc(id)))), wait(3200)]);
-
-    const run = async () => {
-      // Scene 1 — logo
-      const logo = h('img', { class: 'rv-intro__logo', src: '/assets/logo.jpg', alt: 'VALTHR' });
-      const rule = h('div', { class: 'rv-intro__rule' });
-      stage.append(logo, rule);
-      await Promise.race([preload('/assets/logo.jpg'), wait(600)]);
-      if (skipped) return;
-      anim(logo, [{ clipPath: 'inset(0 50% 0 50%)', opacity: 0, letterSpacing: '0' }, { clipPath: 'inset(0 0% 0 0%)', opacity: 1 }], { duration: 1100, easing: 'cubic-bezier(.7,0,.2,1)' });
-      await anim(rule, [{ transform: 'translateX(-50%) scaleX(0)' }, { transform: 'translateX(-50%) scaleX(1)' }], { duration: 900, delay: 300, easing: 'cubic-bezier(.7,0,.2,1)' });
-      if (skipped) return;
-      await wait(250);
-      anim(rule, [{ transformOrigin: 'right', transform: 'translateX(-50%) scaleX(1)' }, { transformOrigin: 'right', transform: 'translateX(-50%) scaleX(0)' }], { duration: 500 });
-      await anim(logo, [{ opacity: 1, transform: 'translate(-50%,-50%) scale(1)' }, { opacity: 0, transform: 'translate(-50%,-50%) scale(.96)' }], { duration: 500, easing: 'ease-in' });
-      logo.remove(); rule.remove();
-      if (skipped) return;
-
-      // Scene 2 — personalisation
-      const lines = [];
-      const line = (content, cls = '') => { const inner = h('span', null, content); lines.push(inner); return h('span', { class: `rv-intro__line ${cls}` }, inner); };
-      const title = h('div', { class: 'rv-intro__title' });
-      title.append(line(B.eyebrow || t('presents'), 'rv-eyebrow'));
-      if (B.gameday && B.gameday.home && B.gameday.away) {
-        title.append(h('div', { class: 'rv-intro__bar', 'aria-hidden': 'true' },
-          h('span', { style: { background: B.gameday.homeColor } }), h('span', { style: { background: B.gameday.awayColor } })));
-        title.append(h('h1', { class: 'rv-display' },
-          line(h('span', { class: 'rv-intro__teams' }, B.gameday.home, h('i', { 'aria-label': 'versus' }))),
-          line(B.gameday.away)));
-      } else if (B.property && B.property.address) {
-        title.append(h('h1', { class: 'rv-display' }, line(B.property.address)));
-      } else {
-        title.append(h('h1', { class: 'rv-display' }, line(B.title)));
-      }
-      title.append(line(B.collectionLabel || '', 'rv-meta'));
-      const meta = [B.location, fmtDate(B.date)].filter(Boolean).join('  ·  ');
-      if (meta) title.append(line(meta, 'rv-meta'));
-      stage.append(title);
-      const bars = title.querySelectorAll('.rv-intro__bar span');
-      bars.forEach((b, i) => anim(b, [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: 700, delay: 200 + i * 120, easing: 'cubic-bezier(.7,0,.2,1)' }));
-      await Promise.all(lines.map((l, i) => anim(l, [{ transform: 'translateY(105%)' }, { transform: 'translateY(0)' }], { duration: 900, delay: i * 110 })));
-      if (skipped) return;
-      await Promise.race([wait(900), skipP]);
-      await loaded;
-      if (skipped) return;
-      await Promise.all(lines.map((l, i) => anim(l, [{ transform: 'translateY(0)' }, { transform: 'translateY(-105%)' }], { duration: 600, delay: i * 50, easing: 'cubic-bezier(.7,0,.2,1)' })));
-      title.remove();
-      if (skipped) return;
-
-      // Scene 3 — cinematic sequence
-      const remaining = Math.max(2400, total - 4200);
-      const per = Math.min(900, Math.max(520, remaining / frameIds.length));
-      const count = h('div', { class: 'rv-intro__count' });
-      const caption = h('div', { class: 'rv-intro__caption' });
-      stage.append(count, caption);
-      const words = captionWords();
-      const comps = ['full', 'portrait', 'left', 'full', 'right', 'full', 'portrait', 'full'];
-      let prev = null;
-      for (let i = 0; i < frameIds.length; i++) {
-        if (skipped) return;
-        const p = byId.get(frameIds[i]);
-        let comp = comps[i % comps.length];
-        if (p.o === 'portrait' && comp === 'full') comp = 'portrait';
-        if (p.o !== 'portrait' && comp === 'portrait') comp = 'full';
-        const last = i === frameIds.length - 1;
-        if (last) comp = 'full';
-        const frame = h('div', { class: `rv-intro__frame rv-intro__frame--${comp}` }, h('img', { src: frameSrc(p.id), alt: '' }));
-        stage.insertBefore(frame, count);
-        count.textContent = `${String(i + 1).padStart(2, '0')} / ${String(frameIds.length).padStart(2, '0')}`;
-        const from = { full: ['inset(0 100% 0 0)', 'inset(0 0 0 100%)', 'inset(100% 0 0 0)'][i % 3], portrait: 'inset(100% 0 0 0)', left: 'inset(0 100% 0 0)', right: 'inset(0 0 0 100%)' }[comp];
-        anim(frame.firstChild, [{ transform: 'scale(1.14)' }, { transform: 'scale(1.0)' }], { duration: per * 2.2, easing: 'cubic-bezier(.2,.6,.2,1)' });
-        await anim(frame, [{ clipPath: from }, { clipPath: 'inset(0 0 0 0)' }], { duration: per * 0.75, easing: 'cubic-bezier(.75,0,.15,1)' });
-        if (words[i]) {
-          caption.textContent = words[i];
-          anim(caption, [{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }], { duration: 400 });
-        }
-        if (prev && !last) prev.remove();
-        prev = frame;
-        if (!last) await Promise.race([wait(per * 0.4), skipP]);
-      }
-      if (skipped) return;
-      caption.textContent = '';
-      await wait(400);
-    };
-
-    await Promise.race([run(), skipP]);
-    removeEventListener('keydown', onKey);
+    const io = B.introOptions || {};
+    const frameIds = (B.design.reveal && B.design.reveal.length ? B.design.reveal : B.photos.slice(0, 8).map((p) => p.id)).slice(0, 10);
+    const big = innerWidth > 1100 || innerHeight > 1100;
+    const frame = (p) => ({ src: img(p.id, big ? 'lg' : 'md'), w: p.w, h: p.h, o: p.o });
+    const frames = frameIds.map((id) => byId.get(id)).filter(Boolean).map(frame);
+    const cover = byId.get(B.design.cover) || B.photos[0];
+    const hero = { src: img(cover.id, big ? 'xl' : 'lg'), w: cover.w, h: cover.h, o: cover.o };
+    // Start loading the first frames and the hero while the logo plays.
+    frames.slice(0, 4).concat(hero).forEach((f) => preload(f.src));
+    const gd = B.gameday && B.gameday.home && B.gameday.away ? B.gameday : null;
+    const run = window.RevealCinema.play({
+      mount: app,
+      style: io.style || 'energy',
+      seconds: io.seconds || B.introSeconds || 9,
+      identity: B.identity,
+      reduced: reduceMotion,
+      audio,
+      frames: frames.length ? frames : [hero],
+      hero,
+      labels: { skip: t('skipIntro'), dialog: B.title, sound: t('soundToggle') },
+      text: {
+        eyebrow: B.eyebrow || t('presents'),
+        title: B.title,
+        teams: gd ? { home: gd.home, away: gd.away, homeColor: gd.homeColor, awayColor: gd.awayColor } : null,
+        label: B.collectionLabel || '',
+        meta: [B.location, fmtDate(B.date)].filter(Boolean).join('  ·  '),
+        message: io.message && B.message ? B.message : '',
+        words: captionWords(),
+        word: (gd ? gd.home : (B.clientName || B.title || '').split(/[\s&]+/)[0]) || 'VALTHR',
+      },
+    });
+    await run.done;
     localStorage.setItem(seenKey, String(Date.now()));
     if (params.has('replay')) history.replaceState(null, '', location.pathname);
-    await anim(intro, [{ opacity: 1 }, { opacity: 0 }], { duration: skipped ? 350 : 900, easing: 'ease-out' });
-    intro.remove();
     document.body.classList.remove('is-locked');
   }
 
+  // Asks once whether to play the photographer's music. Browsers block
+  // audio without a tap, and sound should never start uninvited.
+  function soundChoice() {
+    return new Promise((resolve) => {
+      const go = (withSound) => {
+        let audio = null;
+        if (withSound) { audio = new Audio(B.music.url); audio.preload = 'auto'; audio.loop = false; }
+        el.remove();
+        resolve(audio);
+      };
+      const el = h('div', { class: 'rc-start', role: 'dialog', 'aria-modal': 'true', 'aria-label': B.title },
+        h('div', { class: 'rc-start__inner' },
+          h('p', { class: 'rv-eyebrow' }, t('begin')),
+          h('h1', { class: 'rc-start__title' }, B.title),
+          h('div', { class: 'rc-start__row' },
+            h('button', { class: 'rv-btn rv-btn--solid', type: 'button', onclick: () => go(true) }, `♪ ${t('soundOn')}`),
+            h('button', { class: 'rv-btn', type: 'button', onclick: () => go(false) }, t('soundOff'))),
+          B.music.name ? h('small', null, t('musicCredit', B.music.name)) : null));
+      app.append(el);
+      el.querySelector('button').focus();
+    });
+  }
+
+  // Short words laid over the sequence. Sport only: the other identities
+  // let the photographs speak.
   function captionWords() {
-    if (B.template === 'gameday') return ['', 'GAME', '', 'DAY.', '', B.gameday && B.gameday.homeScore ? `${B.gameday.homeScore} — ${B.gameday.awayScore}` : '', '', ''];
-    if (B.template === 'property') return ['', 'LIGHT', '', 'SPACE', '', 'HOME.', '', ''];
-    if (B.template === 'signature') return ['', '', B.clientName ? B.clientName.split(' ')[0] : '', '', '', '', '', ''];
-    return ['', '', '', '', '', '', '', ''];
+    if (B.type === 'sport') {
+      const gd = B.gameday || {};
+      return ['', '', L === 'is' ? 'LEIK' : 'GAME', '', L === 'is' ? 'DAGUR.' : 'DAY.', gd.homeScore !== '' && gd.homeScore != null ? `${gd.homeScore}–${gd.awayScore}` : ''];
+    }
+    return [];
   }
 
   // ============================================================ COLLECTION
@@ -255,15 +207,12 @@
     app.innerHTML = '';
     document.body.classList.toggle('is-mono', !!state.mono);
     app.append(hero());
-    if (B.message && (B.template === 'signature' || B.template === 'event')) app.append(note());
+    if (B.message && ['family', 'portrait', 'event', 'love'].includes(B.type)) app.append(note());
     app.append(toolbar());
     main = h('main', { id: 'rv-main', class: 'rv-main', tabindex: '-1' });
     app.append(main);
     renderMode();
     app.append(footer());
-    if (B.message && !(B.template === 'signature' || B.template === 'event')) {
-      // Short message goes in the hero meta area for other templates.
-    }
   }
 
   function hero() {
@@ -330,7 +279,7 @@
     return h('nav', { class: 'rv-bar', 'aria-label': 'Collection' },
       h('div', { class: 'rv-bar__row' },
         h('a', { class: 'rv-bar__brand', href: '#rv-main', onclick: (e) => { e.preventDefault(); scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' }); } },
-          h('img', { src: '/assets/logo.jpg', alt: 'VALTHR' }), h('span', { class: 'rv-bar__title' }, B.title)),
+          h('img', { src: '/reveal-static/logo-mark.png', alt: 'VALTHR' }), h('span', { class: 'rv-bar__title' }, B.title)),
         modes, actions),
       filtersEl);
   }
@@ -511,7 +460,7 @@
     }
     story.append(h('section', { class: 'rv-s-quote rv-s-quote--end rv-reveal' },
       h('p', { class: 'rv-eyebrow' }, t('photos', list.length)),
-      h('h2', { class: 'rv-display' }, B.template === 'gameday' ? t('end.gameday') : t('end')),
+      h('h2', { class: 'rv-display' }, B.type === 'sport' ? t('end.gameday') : t('end')),
       h('button', { class: 'rv-btn', type: 'button', onclick: () => setMode('gallery') }, t('viewAllGallery'))));
     main.append(story);
     observeReveal(story);
@@ -950,10 +899,11 @@
 
   // ------------------------------------------------------------------ start
   (async function start() {
-    if (wantIntro) {
+    if (wantIntro && window.RevealCinema) {
       // Render the collection underneath so the intro hands over to it.
       renderCollection();
-      await playIntro();
+      const audio = B.music ? await soundChoice() : null;
+      await playIntro(audio);
     } else {
       renderCollection();
     }
