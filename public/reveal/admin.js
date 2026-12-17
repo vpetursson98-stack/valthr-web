@@ -874,7 +874,7 @@
     const s = await api(`/collections/${C.id}/stats`);
     const tile = (label, value) => h('div', { class: 'ad-tile' }, h('span', { class: 'ad-label' }, label), h('b', null, String(value)));
     body.append(h('div', { class: 'ad-tiles' },
-      tile('Visits', s.visits), tile('Unique visitors', s.unique), tile('Downloads', s.downloads), tile('ZIP downloads', s.zips),
+      tile('Visits', s.visits), tile('Downloads', s.downloads), tile('ZIP downloads', s.zips),
       tile('Shares', s.shares), tile('Guest visits', s.guestVisits || 0), tile('Selections', s.selections || 0), tile('Last visit', s.last ? fmtDate(s.last) : '—'),
       tile('Originals', fmtBytes(s.storage.originals)), tile('Previews', fmtBytes(s.storage.derivatives))));
     const days = s.byDay.slice().reverse();

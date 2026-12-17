@@ -159,7 +159,8 @@ When "allow extras" is off, the server refuses selections over the limit. A lock
 - **Story-mode chapter titles and Social Studio template labels** are in Icelandic or English per collection; category names are whatever the photographer types.
 - **Canvas `letterSpacing`/`fontStretch`** are missing in older Safari. Studio text there is drawn without tracking and Archivo is not condensed, so the export still matches its own preview but looks slightly different from Chrome.
 - Admin UI is in English; the public site is Icelandic.
-- `personuvernd.html` has a draft describing REVEAL (needs your review: children in marketing, EEA transfers, the `rv_vid` statistics cookie).
+- `personuvernd.html` has a draft describing REVEAL (needs your review: children in marketing, EEA transfers).
+- Statistics are anonymous counts. The `rv_vid` cookie is only for favourites and proofing, is set only when a visitor favourites a photo or submits a selection, and is never stored with events.
 
 ## Retention and automatic deletion
 
