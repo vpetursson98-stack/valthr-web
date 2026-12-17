@@ -25,7 +25,7 @@ Open `http://localhost:8080/admin/reveal`. The seed script prints client links. 
 | `REVEAL_NOTIFY_EMAIL` | no | Where proofing selections are emailed. Defaults to the contact email. |
 | `REVEAL_DATA_DIR` | yes in production | Where the SQLite database (and local files) live. Point it at a Railway volume, e.g. `/data`. |
 | `PUBLIC_URL` | no | Defaults to `https://valthr.com`. Used in emails, QR codes and links. |
-| `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` | recommended | Cloudflare R2. Setting `R2_BUCKET` switches storage to R2. `R2_ENDPOINT` overrides the endpoint for any S3-compatible store. |
+| `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` | recommended | Cloudflare R2. Setting `R2_BUCKET` switches storage to R2. `R2_JURISDICTION` defaults to `eu` (EU endpoint); set `default` only for a non-EU bucket. `R2_ENDPOINT` overrides the endpoint for any S3-compatible store. |
 | `RESEND_API_KEY` | for email | Without it, emails are logged on the server instead of sent. |
 | `REVEAL_EMAIL_FROM` | no | Defaults to `VALTHR <hello@valthr.com>`. The domain must be verified in Resend. |
 | `REVEAL_WORKER` | no | `off` disables the in-process image worker (see below). |
@@ -38,6 +38,8 @@ Open `http://localhost:8080/admin/reveal`. The seed script prints client links. 
 3. Node 22.13+ is required (`node:sqlite`). The Dockerfile now uses `node:22-alpine`.
 
 ### R2 bucket
+
+Create the bucket with **EU jurisdiction** (dashboard: Location → Specify jurisdiction → European Union; or `wrangler r2 bucket create <name> --jurisdiction eu`). Jurisdiction cannot be changed after creation, and an EU bucket is only reachable through the `.eu.` endpoint, which REVEAL uses by default.
 
 Keep the bucket private (no public access, no r2.dev URL). Browsers upload straight to it, so it needs CORS:
 
