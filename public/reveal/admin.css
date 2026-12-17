@@ -50,6 +50,7 @@ button{background:none;border:0;cursor:pointer}
 
 /* new collection */
 .ad-new{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:14px 0 18px}
+.ad-head .ad-eyebrow{margin-bottom:12px}
 .ad-tpl{border:1px solid var(--line);padding:14px;text-align:left;display:flex;flex-direction:column;gap:6px;min-height:96px;transition:border-color .15s}
 .ad-tpl:hover{border-color:#555}
 .ad-tpl[aria-pressed="true"]{border-color:var(--ink);background:var(--bg2)}
@@ -72,6 +73,11 @@ button{background:none;border:0;cursor:pointer}
 .ad-field--4{grid-column:span 4}
 .ad-field--3{grid-column:span 3}
 .ad-field--8{grid-column:span 8}
+.ad-field--2{grid-column:span 2}
+.ad-field--5{grid-column:span 5}
+.ad-field--6{grid-column:span 6}
+.ad-swatch{display:grid;place-items:center;width:44px;height:44px;font-style:normal;font-size:20px;border:1px solid var(--line);margin-bottom:4px}
+.ad-form input[type=range]{flex:1;accent-color:var(--ink)}
 .ad-field label,.ad-label{font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
 .ad-field input,.ad-field select,.ad-field textarea,.ad-input{background:var(--bg2);border:1px solid var(--line);padding:10px 12px;border-radius:0;min-height:40px;width:100%}
 .ad-field input:focus,.ad-field select:focus,.ad-field textarea:focus,.ad-input:focus{outline:none;border-color:var(--ink)}
@@ -81,7 +87,7 @@ button{background:none;border:0;cursor:pointer}
 .ad-check{display:flex;align-items:center;gap:10px;min-height:36px;cursor:pointer}
 .ad-check input{accent-color:var(--ink);width:16px;height:16px}
 .ad-section{grid-column:1/-1;padding-top:18px;border-top:1px solid var(--line);margin-top:6px}
-@media (max-width:720px){.ad-field,.ad-field--4,.ad-field--3,.ad-field--8{grid-column:1/-1}}
+@media (max-width:720px){.ad-field,.ad-field--2,.ad-field--3,.ad-field--4,.ad-field--5,.ad-field--6,.ad-field--8{grid-column:1/-1}}
 .ad-savebar{position:fixed;bottom:0;left:0;right:0;z-index:30;display:flex;justify-content:flex-end;align-items:center;gap:12px;padding:12px 24px;background:rgba(10,10,10,.95);border-top:1px solid var(--line)}
 .ad-savebar span{margin-right:auto;color:var(--muted);font-size:12px}
 

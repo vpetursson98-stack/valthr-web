@@ -77,12 +77,12 @@
     const wrap = h('main', { class: 'ad-wrap' });
     app.append(wrap);
 
-    let tpl = 'gameday';
-    const title = h('input', { class: 'ad-input', placeholder: 'e.g. Keflavík — Tindastóll', 'aria-label': 'Title', required: true });
+    let tpl = 'event';
+    const title = h('input', { class: 'ad-input', placeholder: 'e.g. Jónsson family, Our wedding, Keflavík — Tindastóll', 'aria-label': 'Title', required: true });
     const tpls = h('div', { class: 'ad-new' }, META.templates.map((t) => h('button', {
       type: 'button', class: 'ad-tpl', 'aria-pressed': String(t.id === tpl),
       onclick: (e) => { tpl = t.id; tpls.querySelectorAll('.ad-tpl').forEach((b) => b.setAttribute('aria-pressed', String(b === e.currentTarget))); },
-    }, h('b', null, t.name), h('span', null, t.tagline))));
+    }, typeSwatch(t), h('b', null, t.name), h('span', null, t.tagline))));
     const form = h('form', { class: 'ad-newform', onsubmit: async (e) => {
       e.preventDefault();
       if (!title.value.trim()) return title.focus();
@@ -434,43 +434,92 @@
   }
 
   // ------------------------------------------------------- 3 design
+  function typeSwatch(t) {
+    const id = t.identity || {};
+    return h('i', { class: 'ad-swatch', style: { background: id.bg, color: id.ink, fontFamily: (META.fonts[id.display] || {}).css } }, 'Aa');
+  }
   function design(body) {
     const s = C.settings;
     const gd = s.gameday || {};
-    const pr = s.property || {};
-    let template = C.template;
+    const io = s.introOptions || {};
+    const idn = s.identity || {};
+    const template = C.template;
+    const type = META.templates.find((t) => t.id === template) || META.templates[0];
     const tpls = h('div', { class: 'ad-new', style: { gridColumn: '1/-1' } }, META.templates.map((t) => h('button', {
       type: 'button', class: 'ad-tpl', 'aria-pressed': String(t.id === template),
-      onclick: async () => { if (t.id === template) return; await save({ template: t.id }, `Template: ${t.name}`); route(); },
-    }, h('b', null, t.name), h('span', null, t.tagline))));
+      onclick: async () => {
+        if (t.id === template) return;
+        if (!confirm(`Switch to ${t.name}? Look, intro and Studio templates change to the ${t.name} defaults. Photos, text, privacy and links stay.`)) return;
+        await save({ template: t.id }, `Type: ${t.name}`); route();
+      },
+    }, typeSwatch(t), h('b', null, t.name), h('span', null, t.tagline))));
+    const colour = (name, label, fallback) => {
+      const input = h('input', { type: 'color', name, value: idn[name] || fallback });
+      const own = h('input', { type: 'checkbox', name: `${name}_own`, checked: !!idn[name] });
+      input.addEventListener('input', () => { own.checked = true; });
+      return h('div', { class: 'ad-field ad-field--3' }, h('label', null, label),
+        h('div', { style: { display: 'flex', gap: '10px', alignItems: 'center' } }, input, h('label', { class: 'ad-check', style: { margin: 0 } }, own, 'Custom')));
+    };
+    const fontSelect = (name, def) => h('select', { name },
+      h('option', { value: '' }, `Type default (${(META.fonts[def] || {}).name || def})`),
+      Object.entries(META.fonts).map(([k, f]) => h('option', { value: k, selected: idn[name] === k }, f.name)));
+    const secs = h('input', { type: 'range', name: 'seconds', min: '6', max: '12', step: '1', value: String(io.seconds || type.intro.seconds) });
+    const secsOut = h('output', null, `${secs.value} s`);
+    secs.addEventListener('input', () => { secsOut.textContent = `${secs.value} s`; });
+
     const form = h('form', { class: 'ad-form', onsubmit: async (e) => {
       e.preventDefault();
       const fd = new FormData(form);
+      const ident = {};
+      for (const k of ['bg', 'ink', 'accent']) ident[k] = fd.get(`${k}_own`) === 'on' ? fd.get(k) : null;
+      ident.display = fd.get('display') || null;
+      ident.body = fd.get('body') || null;
+      ident.theme = null;
       const patch = {
         settings: {
-          theme: fd.get('theme'), intro: fd.get('intro') === 'on', mono: fd.get('mono') === 'on', defaultMode: fd.get('defaultMode'),
+          intro: fd.get('intro') === 'on', mono: fd.get('mono') === 'on', defaultMode: fd.get('defaultMode'),
+          introOptions: {
+            style: fd.get('style') || null,
+            seconds: Number(fd.get('seconds')) === type.intro.seconds && !io.seconds ? null : Number(fd.get('seconds')),
+            message: fd.get('introMessage') === 'on',
+          },
+          identity: ident,
           categories: String(fd.get('categories') || '').split(',').map((x) => x.trim()).filter(Boolean),
         },
       };
-      if (template === 'gameday') patch.settings.gameday = {
+      if (template === 'sport') patch.settings.gameday = {
         home: fd.get('home'), away: fd.get('away'), homeScore: fd.get('homeScore'), awayScore: fd.get('awayScore'),
         homeColor: fd.get('homeColor'), awayColor: fd.get('awayColor'), competition: fd.get('competition'),
       };
-      if (template === 'property') patch.settings.property = { address: fd.get('address'), agency: fd.get('agency') };
       await save(patch);
+      route();
     } },
-    h('div', { class: 'ad-label', style: { gridColumn: '1/-1' } }, 'Delivery experience'),
+    h('div', { class: 'ad-label', style: { gridColumn: '1/-1' } }, 'Collection type'),
     tpls,
-    field('Theme', h('select', { name: 'theme' }, h('option', { value: 'dark' }, 'Dark'), h('option', { value: 'light' }, 'Light (architectural)')), { cls: 'ad-field--4' }),
-    field('Opens in', h('select', { name: 'defaultMode' }, ['gallery', 'story'].map((m) => h('option', { value: m }, m[0].toUpperCase() + m.slice(1)))), { cls: 'ad-field--4' }),
-    h('div', { class: 'ad-field ad-field--4' }, h('label', null, 'Options'),
-      h('label', { class: 'ad-check' }, h('input', { type: 'checkbox', name: 'intro', checked: s.intro }), 'Cinematic introduction'),
-      template === 'signature' ? h('label', { class: 'ad-check' }, h('input', { type: 'checkbox', name: 'mono', checked: s.mono }), 'Black and white by default') : null),
+    h('div', { class: 'ad-section ad-label' }, 'Identity'),
+    h('p', { class: 'ad-muted', style: { gridColumn: '1/-1', margin: 0 } }, `Defaults come from ${type.name}. Change only what this client needs.`),
+    colour('bg', 'Background', type.identity.bg),
+    colour('ink', 'Text', type.identity.ink),
+    colour('accent', 'Accent', type.identity.accent),
+    field('Display typeface', fontSelect('display', type.identity.display), { cls: 'ad-field--3' }),
+    field('Body typeface', fontSelect('body', type.identity.body), { cls: 'ad-field--3' }),
+    field('Opens in', h('select', { name: 'defaultMode' }, ['gallery', 'story'].map((m) => h('option', { value: m }, m[0].toUpperCase() + m.slice(1)))), { cls: 'ad-field--3' }),
+    h('div', { class: 'ad-field ad-field--6' }, h('label', null, 'Options'),
+      template === 'portrait' || template === 'family' ? h('label', { class: 'ad-check' }, h('input', { type: 'checkbox', name: 'mono', checked: s.mono }), 'Black and white by default') : null),
+    h('div', { class: 'ad-section ad-label' }, 'Cinematic introduction'),
+    h('div', { class: 'ad-field ad-field--3' }, h('label', null, 'Intro'), h('label', { class: 'ad-check' }, h('input', { type: 'checkbox', name: 'intro', checked: s.intro }), 'Play the intro')),
+    field('Style', h('select', { name: 'style' }, h('option', { value: '' }, `Type default (${type.intro.style})`), Object.entries(META.introStyles).map(([k, l]) => h('option', { value: k, selected: io.style === k }, l))), { cls: 'ad-field--5' }),
+    h('div', { class: 'ad-field ad-field--4' }, h('label', null, 'Length'), h('div', { style: { display: 'flex', gap: '10px', alignItems: 'center' } }, secs, secsOut)),
+    h('div', { class: 'ad-field ad-field--6' }, h('label', null, 'Personal message'),
+      h('label', { class: 'ad-check' }, h('input', { type: 'checkbox', name: 'introMessage', checked: io.message == null ? ['family', 'love'].includes(template) : io.message }), 'Show the message from Details in the intro'),
+      h('small', null, C.message ? `“${C.message.slice(0, 80)}${C.message.length > 80 ? '…' : ''}”` : 'No message written yet (Details).')),
+    musicField(),
+    h('div', { class: 'ad-field ad-field--full' }, h('label', null, 'Intro photographs'),
+      h('small', null, 'Choose and order them in Highlights. The intro plays them in that order and ends on the cover.')),
     field('Categories / chapters', h('input', { name: 'categories', value: (s.categories || []).join(', ') }), { cls: 'ad-field--full', hint: 'Comma separated, in the order they should appear. Assign photos to them in step 2.' }));
-    form.querySelector('[name=theme]').value = s.theme || 'dark';
     form.querySelector('[name=defaultMode]').value = s.defaultMode || 'story';
 
-    if (template === 'gameday') {
+    if (template === 'sport') {
       form.append(h('div', { class: 'ad-section ad-label' }, 'Match'),
         field('Home team', h('input', { name: 'home', value: gd.home || '' }), { cls: 'ad-field--4' }),
         field('Score', h('input', { name: 'homeScore', value: gd.homeScore || '', inputmode: 'numeric' }), { cls: 'ad-field--2 ad-field--3' }),
@@ -482,13 +531,25 @@
         logoField('away', gd.awayLogo),
         field('Competition / round', h('input', { name: 'competition', value: gd.competition || '' }), { cls: 'ad-field--full' }));
     }
-    if (template === 'property') {
-      form.append(h('div', { class: 'ad-section ad-label' }, 'Property'),
-        field('Address', h('input', { name: 'address', value: pr.address || '' })),
-        field('Agency', h('input', { name: 'agency', value: pr.agency || '' })));
-    }
     form.append(saveBar());
     body.append(form);
+  }
+  function musicField() {
+    const m = C.settings.music;
+    const input = h('input', { type: 'file', accept: 'audio/mpeg,audio/mp4,audio/x-m4a,audio/aac,.mp3,.m4a', hidden: true, onchange: async (e) => {
+      const f = e.target.files[0]; if (!f) return;
+      if (f.size > 15 * 1024 * 1024) return toast('Max 15 MB', true);
+      const fd = new FormData(); fd.append('file', f);
+      try { C = await api(`/collections/${C.id}/music`, { method: 'POST', body: fd }); toast('Music saved'); route(); } catch (err) { toast(err.message, true); }
+    } });
+    return h('div', { class: 'ad-field ad-field--6' }, h('label', null, 'Music (optional)'),
+      m ? h('div', { style: { display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' } },
+        h('audio', { controls: true, preload: 'none', src: `${BASE}/api/collections/${C.id}/music`, style: { height: '32px', maxWidth: '220px' } }),
+        h('span', { class: 'ad-muted' }, m.name),
+        h('label', { class: 'ad-btn ad-btn--sm' }, 'Replace', input),
+        h('button', { type: 'button', class: 'ad-btn ad-btn--sm', onclick: async () => { C = await api(`/collections/${C.id}/music`, { method: 'DELETE' }); toast('Music removed'); route(); } }, 'Remove'))
+        : h('label', { class: 'ad-btn ad-btn--sm', style: { alignSelf: 'flex-start' } }, 'Upload MP3 / M4A', input),
+      h('small', null, 'Only music you hold a licence for. Clients choose sound on or off before the intro; it never autoplays.'));
   }
   function logoField(side, current) {
     const preview = h('img', { src: current ? `${BASE}/api/collections/${C.id}/logo/${side}?t=${Date.now()}` : '', alt: '', style: { width: '40px', height: '40px', objectFit: 'contain', display: current ? 'block' : 'none' } });
@@ -616,7 +677,8 @@
         radio('access', 'link', 'Anyone with the private link', 'Unlisted. The link contains a random 96-bit key.', pv.access),
         radio('access', 'pin', 'Private link + PIN', 'Good for printed QR cards and youth teams.', pv.access),
         radio('access', 'email', 'Private link + email code', 'Only the client email and the addresses below. A one-time code is emailed.', pv.access),
-        radio('access', 'public', 'Public', 'Anyone who knows valthr.com/reveal/' + C.slug + '. Still not indexed by search engines.', pv.access)),
+        C.template === 'family' ? h('small', null, 'Family collections cannot be public. Children\u2019s photographs stay behind a private link.')
+          : radio('access', 'public', 'Public', 'Anyone who knows valthr.com/reveal/' + C.slug + '. Still not indexed by search engines.', pv.access)),
       field('PIN', h('input', { name: 'pin', placeholder: C.has_pin ? `Current: ${C.pin || 'set'} — type to change` : '4–8 digits', inputmode: 'numeric', maxlength: '12', autocomplete: 'off' }), { cls: 'ad-field--4' }),
       field('Allowed emails', h('input', { name: 'allowedEmails', value: (pv.allowedEmails || []).join(', ') }), { cls: 'ad-field--8', hint: 'For email access. The client email is always allowed.' }),
       h('div', { class: 'ad-field ad-field--full' }, h('label', null, 'Previews'), cb('watermark', 'on', 'Watermark all previews (originals stay clean)', pv.watermark)),
@@ -627,9 +689,12 @@
       h('div', { class: 'ad-field' }, h('label', null, 'Formats offered'), Object.entries(formats).map(([k, f]) => cb('formats', k, `${f.label}${f.w ? ` · ${f.w}×${f.h}` : ''}`, (pm.formats || []).includes(k)))),
       h('div', { class: 'ad-section ad-label' }, 'Sharing and Social Studio'),
       h('div', { class: 'ad-field' }, cb('share', 'on', 'Allow sharing single photographs', pm.share), cb('social', 'on', 'Enable Social Studio', pm.social),
-        h('label', { style: { marginTop: '10px' } }, 'Templates'), Object.entries(META.social).map(([k, t]) => cb('socialTemplates', k, t.label, (pm.socialTemplates || []).includes(k)))),
+        h('label', { style: { marginTop: '10px' } }, `Templates for ${C.template}`),
+        Object.entries(META.social).filter(([k, t]) => t.types.includes(C.template) || (META.socialDefaults[C.template] || []).includes(k)).map(([k, t]) => cb('socialTemplates', k, t.label, (pm.socialTemplates || []).includes(k))),
+        h('details', { style: { marginTop: '8px' } }, h('summary', { class: 'ad-muted', style: { cursor: 'pointer' } }, 'Other templates'),
+          Object.entries(META.social).filter(([k, t]) => !(t.types.includes(C.template) || (META.socialDefaults[C.template] || []).includes(k))).map(([k, t]) => cb('socialTemplates', k, `${t.label}${t.types[0] !== '*' ? ` · ${t.types.join(', ')}` : ''}`, (pm.socialTemplates || []).includes(k))))),
       h('div', { class: 'ad-field' }, h('label', null, 'Branding options'),
-        [['valthr', 'VALTHR mark'], ['logos', 'Club logos'], ['colors', 'Team colours'], ['title', 'Event title / teams'], ['score', 'Match score'], ['text', 'Custom text']].map(([k, l]) => cb('branding', k, l, (pm.branding || {})[k] !== false))),
+        [['valthr', 'VALTHR mark (client can switch it off)'], ['text', 'Edit text on templates'], ...(C.template === 'sport' ? [['logos', 'Club logos']] : [])].map(([k, l]) => cb('branding', k, l, (pm.branding || {})[k] !== false))),
       h('div', { class: 'ad-section ad-label' }, 'Guest link'),
       h('div', { class: 'ad-field ad-field--full' },
         cb('guestEnabled', 'on', 'Give guests their own link', s.guest.enabled),
@@ -694,7 +759,8 @@
       [ready ? 'ok' : 'err', `${ready} photographs ready${busy ? `, ${busy} still processing` : ''}`],
       [failed ? 'err' : 'ok', failed ? `${failed} failed to process (retry in Photos)` : 'No processing errors'],
       [C.design.cover ? 'ok' : 'warn', C.design.cover ? 'Cover selected' : 'No cover yet'],
-      [C.template === 'gameday' && !(C.settings.gameday.home && C.settings.gameday.away) ? 'warn' : 'ok', C.template === 'gameday' ? `Teams: ${C.settings.gameday.home || '?'} — ${C.settings.gameday.away || '?'}` : 'Design set'],
+      [C.template === 'sport' && !(C.settings.gameday.home && C.settings.gameday.away) ? 'warn' : 'ok', C.template === 'sport' ? `Teams: ${C.settings.gameday.home || '?'} — ${C.settings.gameday.away || '?'}` : 'Design set'],
+      [(C.design.reveal || []).length >= 4 || !C.settings.intro ? 'ok' : 'warn', C.settings.intro ? `Intro: ${(C.design.reveal || []).length} photographs` : 'Intro off'],
       [pv.access === 'pin' && !C.has_pin ? 'err' : 'ok', `Access: ${{ link: 'private link', pin: 'link + PIN', email: 'link + email code', public: 'public' }[pv.access]}`],
       [C.expires_at && C.expires_at < Date.now() ? 'err' : 'ok', C.expires_at ? `Expires ${fmtDate(C.expires_at)}` : 'No expiry date'],
     ];

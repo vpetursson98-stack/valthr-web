@@ -46,6 +46,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 /* ---------- gate / messages ---------- */
 .rv-gate{min-height:100svh;display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;align-items:center;padding:var(--pad);position:relative;overflow:hidden}
 .rv-gate__bg{position:absolute;inset:-20px;background:center/cover no-repeat;filter:blur(24px) brightness(.35);transform:scale(1.05)}
+[data-theme="light"] .rv-gate__bg{filter:blur(30px) saturate(.6);opacity:.28}
 .rv-gate__inner{position:relative;width:100%;max-width:440px;display:flex;flex-direction:column;gap:18px}
 .rv-gate__logo{width:96px;height:auto;margin-bottom:28px}
 [data-theme="light"] .rv-gate__logo{filter:invert(1) brightness(.15)}

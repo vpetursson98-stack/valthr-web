@@ -9,10 +9,12 @@ REVEAL runs inside the existing Express server. It claims only `/reveal`, `/reve
 ```
 npm install
 ADMIN_USER=admin ADMIN_PASS=secret npm start
-npm run reveal:seed        # optional: three demo collections from assets/portfolio
+npm run reveal:seed        # optional: six demo collections (demo-sport … demo-business) plus two test collections
 ```
 
-Open `http://localhost:8080/admin/reveal`. The seed script prints client links.
+Open `http://localhost:8080/admin/reveal`. The seed script prints client links. With `NODE_ENV` not set to `production`, `http://localhost:8080/reveal/dev` shows the six demos side by side, each with a phone-sized live preview.
+
+**Demo photographs.** The seed reads `assets/reveal-demo/<type>/*.jpg` (`sport`, `family`, `portrait`, `event`, `love`, `business`) when the folder exists. Until then every demo uses a different slice of the sports portfolio, so the family, love and business demos show football and basketball. Add real photographs (with the subjects' consent) before showing the demos to anyone.
 
 ## Environment
 
@@ -59,6 +61,60 @@ Keep the bucket private (no public access, no r2.dev URL). Browsers upload strai
 - **Access**: every image, download and ZIP request is authorised on the server, then redirected to a signed URL that expires in 15–30 minutes. Original files are never at a permanent public URL.
 - **Social crops and Social Studio** crop from the original on the server at exact output size; overlays are drawn in the browser on top of that.
 
+## Collection types
+
+Six types live in `lib/reveal/templates.js`: **sport, family, portrait, event, love, business**. A type sets:
+- identity: theme, background, text and accent colours, display and body typeface
+- intro style and length
+- default categories, opening mode and download formats
+- the Social Studio templates shown by default
+
+Design in admin overrides any identity value per collection. The server resolves the result (`identityFor`) and writes it into the page as CSS variables on `<html>`, so the gallery, gate and intro read one source. Collections made before the types existed are migrated at start-up (gameday→sport, signature→portrait, classic→event, property→business).
+
+**Typefaces** are self-hosted (`public/reveal/fonts/`, OFL licensed) so client browsers never contact Google. Approved set: Bebas Neue, Archivo (condensed), Playfair Display, Cormorant Garamond, Fraunces, Inter.
+
+**Family** collections can never be public (enforced on the server), the gate shows no backdrop image, and single-photo sharing is off by default.
+
+## Cinematic intro
+
+`public/reveal/cinema.js` is a small engine built on the Web Animations API, with no dependencies. It plays scenes in order:
+1. logo
+2. title
+3. optional personal message
+4. photo sequence
+5. hero
+6. a fade into the gallery, which is already rendered underneath
+
+The photo sequence is built from shots: wipe, iris, fade, blinds, split, grid, rapid cuts, layered type, film strip, print stack and book page. Each of the six styles (energy, tender, editorial, story, romance, refined) defines the easing, camera movement, logo and title treatment, and which shots it uses. Photographs come from Highlights in the order set there, and each shot preloads its images before it starts.
+
+Controls:
+- **Skip:** a button, or Esc, Enter or Space.
+- **Replay:** `?replay=1` or the replay button.
+- **Reduced motion:** visitors who prefer it get no intro unless they ask for a replay, and then every shot becomes a plain fade.
+- **Length:** 6–12 s, set per collection.
+
+**Music** is optional and licensed by the photographer. Upload it in Design (MP3, M4A or AAC, up to 15 MB). The client chooses *with sound* or *without sound* before the intro starts. The audio file is requested only after they choose sound, through `/reveal/api/<slug>/music`, which needs a session and redirects to a 15-minute signed URL. VALTHR bundles no music.
+
+## Social Studio
+
+Templates are data in `public/reveal/catalog.js`, shared by browser and server: 45 templates in seven groups (universal, family, portrait, event, love, business, sport). Each names one of 13 layout components in `public/reveal/studio.js`:
+- full, frame, cover, polaroid, filmstrip, collage, poster
+- type, card, split, scoreboard, player, lineup
+
+Templates add default text with tokens (`{title}`, `{client}`, `{date}`, `{home}`, …) and options.
+
+The flow is photographs → template → personalise → download. Clients can:
+- pick a photograph for each frame, drag to reposition, and pinch or scroll to zoom
+- edit the text
+- choose one of the six approved typefaces, colours from the collection palette, the text position and an alternative layout
+- turn black and white and the VALTHR mark on or off
+
+Formats run from Instagram post, story and square, through landscape and phone and desktop wallpaper, to A6, A5 and A4 at 300 dpi.
+
+**Preview matches export.** One `paint()` function draws both. The preview uses the 1800 px derivative. The export asks the server for each frame cropped from the original at exact pixel size, then paints the same composition on a full-size canvas. Originals are never changed.
+
+Permissions → Social Studio lists the templates for the collection's type, with every other template under *Other templates*.
+
 ## Language, guests and proofing
 
 **Language.** Client-facing text is Icelandic by default (`public/reveal/i18n.js`, shared by browser and server). Each collection has a language under Details; visitors can switch with the IS/EN button, remembered in the `rv_lang` cookie. The gate page, emails, codes and printed card follow the collection language. Icelandic dates are formatted by hand because not every browser ships `is-IS` locale data. Admin stays in English.
@@ -85,6 +141,8 @@ When "allow extras" is off, the server refuses selections over the limit. A lock
 - Optional PIN (scrypt-hashed, plus an encrypted copy so it can be printed on cards) or email one-time code.
 - "Revoke and replace" rotates the key and invalidates every session and share link at once. Signed image URLs already handed out stay valid until they expire (at most ~30 minutes).
 - Admin: form sign-in, constant-time compare, rate limited, `SameSite=Strict` cookie, plus a required `x-reveal` header on every write.
+- PIN and email gates show only a 24 px pre-blurred placeholder of the cover (inline data URI), never a URL to a real preview. Family collections show none.
+- Music can only be set through the upload route, so a crafted PATCH cannot point it at another file.
 - Rate limits on sign-in, PIN, email codes, downloads, ZIPs and crops. In memory, so per instance.
 - `X-Robots-Tag: noindex` on every REVEAL response. `robots.txt` deliberately does not block `/reveal/`: a blocked page can still be indexed from links because crawlers never see the noindex.
 - Analytics use an anonymous random cookie. No IP addresses or user agents are stored.
@@ -97,6 +155,8 @@ When "allow extras" is off, the server refuses selections over the limit. A lock
 - **ZIPs stream through the server**, so they use Railway bandwidth. Files are stored, not compressed, so CPU cost is near zero.
 - **Story layout** can be regenerated and steered with order and categories, but individual blocks cannot be edited by hand yet.
 - **Client portal favourites** are per browser (anonymous cookie), not per person across devices.
-- No audio, no video export (FFmpeg) yet.
+- No video export of the intro (would need FFmpeg and a background job).
+- **Story-mode chapter titles and Social Studio template labels** are in Icelandic or English per collection; category names are whatever the photographer types.
+- **Canvas `letterSpacing`/`fontStretch`** are missing in older Safari. Studio text there is drawn without tracking and Archivo is not condensed, so the export still matches its own preview but looks slightly different from Chrome.
 - Admin UI is in English; the public site is Icelandic.
 - `personuvernd.html` does not yet describe REVEAL's data handling (client names, emails, analytics cookie, retention). Update it before delivering to clients, especially for collections with children.
