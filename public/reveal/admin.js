@@ -1,7 +1,7 @@
 /* VALTHR REVEAL — admin single-page app. Vanilla JS, no build step. */
 (function () {
   'use strict';
-  const app = document.getElementById('ad-app');
+  const app = document.getElementById('rva-app');
   const BASE = '/admin/reveal';
   let META = null;
 
@@ -35,8 +35,8 @@
     return data;
   }
   function toast(msg, err) {
-    document.querySelectorAll('.ad-toast').forEach((t) => t.remove());
-    const t = h('div', { class: `ad-toast${err ? ' is-err' : ''}`, role: 'status' }, msg);
+    document.querySelectorAll('.rva-toast').forEach((t) => t.remove());
+    const t = h('div', { class: `rva-toast${err ? ' is-err' : ''}`, role: 'status' }, msg);
     document.body.append(t);
     setTimeout(() => t.remove(), err ? 5000 : 2400);
   }
@@ -45,16 +45,16 @@
   const nav = (path) => { history.pushState(null, '', BASE + path); route(); };
   const link = (path, attrs, ...kids) => h('a', Object.assign({ href: BASE + path, onclick: (e) => { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); nav(path); } }, attrs), ...kids);
   const copy = (text) => navigator.clipboard.writeText(text).then(() => toast('Copied'));
-  const field = (label, input, { cls = '', hint } = {}) => h('div', { class: `ad-field ${cls}` }, h('label', null, label), input, hint ? h('small', null, hint) : null);
-  const check = (label, checked, onchange) => h('label', { class: 'ad-check' }, h('input', { type: 'checkbox', checked, onchange: (e) => onchange(e.target.checked) }), label);
+  const field = (label, input, { cls = '', hint } = {}) => h('div', { class: `rva-field ${cls}` }, h('label', null, label), input, hint ? h('small', null, hint) : null);
+  const check = (label, checked, onchange) => h('label', { class: 'rva-check' }, h('input', { type: 'checkbox', checked, onchange: (e) => onchange(e.target.checked) }), label);
 
   function topbar() {
-    return h('header', { class: 'ad-top' },
+    return h('header', { class: 'rva-top' },
       link('/', null, h('img', { src: '/assets/logo.jpg', alt: 'VALTHR' })),
-      h('span', { class: 'ad-eyebrow' }, 'REVEAL'),
+      h('span', { class: 'rva-eyebrow' }, 'REVEAL'),
       h('span', { class: 'sp' }),
-      h('a', { class: 'ad-btn ad-btn--sm', href: '/', target: '_blank' }, 'valthr.com'),
-      h('form', { method: 'post', action: `${BASE}/logout` }, h('button', { class: 'ad-btn ad-btn--sm' }, 'Sign out')));
+      h('a', { class: 'rva-btn rva-btn--sm', href: '/', target: '_blank' }, 'valthr.com'),
+      h('form', { method: 'post', action: `${BASE}/logout` }, h('button', { class: 'rva-btn rva-btn--sm' }, 'Sign out')));
   }
 
   // ------------------------------------------------------------- router
@@ -74,40 +74,40 @@
     const list = await api(`/collections${showArchived ? '?archived=1' : ''}`);
     app.innerHTML = '';
     app.append(topbar());
-    const wrap = h('main', { class: 'ad-wrap' });
+    const wrap = h('main', { class: 'rva-wrap' });
     app.append(wrap);
 
     let tpl = 'event';
-    const title = h('input', { class: 'ad-input', placeholder: 'e.g. Jónsson family, Our wedding, Keflavík — Tindastóll', 'aria-label': 'Title', required: true });
-    const tpls = h('div', { class: 'ad-new' }, META.templates.map((t) => h('button', {
-      type: 'button', class: 'ad-tpl', 'aria-pressed': String(t.id === tpl),
-      onclick: (e) => { tpl = t.id; tpls.querySelectorAll('.ad-tpl').forEach((b) => b.setAttribute('aria-pressed', String(b === e.currentTarget))); },
+    const title = h('input', { class: 'rva-input', placeholder: 'e.g. Jónsson family, Our wedding, Keflavík — Tindastóll', 'aria-label': 'Title', required: true });
+    const tpls = h('div', { class: 'rva-new' }, META.templates.map((t) => h('button', {
+      type: 'button', class: 'rva-tpl', 'aria-pressed': String(t.id === tpl),
+      onclick: (e) => { tpl = t.id; tpls.querySelectorAll('.rva-tpl').forEach((b) => b.setAttribute('aria-pressed', String(b === e.currentTarget))); },
     }, typeSwatch(t), h('b', null, t.name), h('span', null, t.tagline))));
-    const form = h('form', { class: 'ad-newform', onsubmit: async (e) => {
+    const form = h('form', { class: 'rva-newform', onsubmit: async (e) => {
       e.preventDefault();
       if (!title.value.trim()) return title.focus();
       const c = await api('/collections', { method: 'POST', body: { title: title.value.trim(), template: tpl } });
       nav(`/c/${c.id}/photos`);
     } },
-    h('div', { class: 'ad-head' }, h('div', null, h('p', { class: 'ad-eyebrow' }, 'Step 1'), h('h1', { class: 'ad-h1' }, 'New collection'))),
-    h('div', { style: { display: 'flex', gap: '8px', maxWidth: '720px' } }, title, h('button', { class: 'ad-btn ad-btn--solid' }, 'Create and upload')),
+    h('div', { class: 'rva-head' }, h('div', null, h('p', { class: 'rva-eyebrow' }, 'Step 1'), h('h1', { class: 'rva-h1' }, 'New collection'))),
+    h('div', { style: { display: 'flex', gap: '8px', maxWidth: '720px' } }, title, h('button', { class: 'rva-btn rva-btn--solid' }, 'Create and upload')),
     tpls);
     wrap.append(form);
 
-    wrap.append(h('div', { class: 'ad-head', style: { marginTop: '40px' } },
-      h('h2', { class: 'ad-h1' }, showArchived ? 'All collections' : 'Collections'),
-      h('a', { class: 'ad-btn ad-btn--sm', href: showArchived ? BASE : `${BASE}?archived=1` }, showArchived ? 'Hide archived' : 'Show archived')));
-    if (!list.length) wrap.append(h('p', { class: 'ad-muted' }, 'No collections yet.'));
-    const l = h('div', { class: 'ad-list' });
+    wrap.append(h('div', { class: 'rva-head', style: { marginTop: '40px' } },
+      h('h2', { class: 'rva-h1' }, showArchived ? 'All collections' : 'Collections'),
+      h('a', { class: 'rva-btn rva-btn--sm', href: showArchived ? BASE : `${BASE}?archived=1` }, showArchived ? 'Hide archived' : 'Show archived')));
+    if (!list.length) wrap.append(h('p', { class: 'rva-muted' }, 'No collections yet.'));
+    const l = h('div', { class: 'rva-list' });
     for (const c of list) {
       const tName = (META.templates.find((t) => t.id === c.template) || {}).name;
-      l.append(link(`/c/${c.id}/photos`, { class: 'ad-item' },
+      l.append(link(`/c/${c.id}/photos`, { class: 'rva-item' },
         c.cover ? h('img', { src: c.cover, alt: '', loading: 'lazy' }) : h('span', { class: 'ph' }),
-        h('div', null, h('div', { class: 'ad-item__t' }, c.title), h('small', null, [tName, c.client_name, c.event_date].filter(Boolean).join(' · '))),
-        h('span', { class: `ad-status ad-status--${c.status}` }, c.status),
+        h('div', null, h('div', { class: 'rva-item__t' }, c.title), h('small', null, [tName, c.client_name, c.event_date].filter(Boolean).join(' · '))),
+        h('span', { class: `rva-status rva-status--${c.status}` }, c.status),
         h('span', null, `${c.photo_count} photos`),
-        h('span', { class: 'ad-muted' }, `${c.visits} visits`),
-        h('span', { class: 'ad-muted' }, fmtBytes(c.bytes))));
+        h('span', { class: 'rva-muted' }, `${c.visits} visits`),
+        h('span', { class: 'rva-muted' }, fmtBytes(c.bytes))));
     }
     wrap.append(l);
     title.focus();
@@ -126,20 +126,20 @@
     C = data.collection; PHOTOS = data.photos;
     app.innerHTML = '';
     app.append(topbar());
-    const wrap = h('main', { class: 'ad-wrap' });
+    const wrap = h('main', { class: 'rva-wrap' });
     app.append(wrap);
     const tName = (META.templates.find((t) => t.id === C.template) || {}).name;
-    wrap.append(h('div', { class: 'ad-head' },
-      h('div', null, h('p', { class: 'ad-eyebrow' }, [tName, C.status].join(' · ')), h('h1', { class: 'ad-h1' }, C.title)),
+    wrap.append(h('div', { class: 'rva-head' },
+      h('div', null, h('p', { class: 'rva-eyebrow' }, [tName, C.status].join(' · ')), h('h1', { class: 'rva-h1' }, C.title)),
       h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
-        h('a', { class: 'ad-btn', href: `${C.previewUrl}?replay=1`, target: '_blank' }, 'Open as client ↗'),
-        C.settings.proofing.enabled ? link(`/c/${id}/selections`, { class: 'ad-btn' }, 'Selections') : null,
-        link(`/c/${id}/analytics`, { class: 'ad-btn' }, 'Analytics'))));
+        h('a', { class: 'rva-btn', href: `${C.previewUrl}?replay=1`, target: '_blank' }, 'Open as client ↗'),
+        C.settings.proofing.enabled ? link(`/c/${id}/selections`, { class: 'rva-btn' }, 'Selections') : null,
+        link(`/c/${id}/analytics`, { class: 'rva-btn' }, 'Analytics'))));
     const done = {
       details: !!(C.client_name || C.event_date), photos: PHOTOS.length > 0, design: true,
       highlights: !!C.design.cover, permissions: true, publish: C.status === 'published', deliver: !!C.settings.deliveredAt,
     };
-    wrap.append(h('nav', { class: 'ad-steps', 'aria-label': 'Workflow' }, STEPS.map(([k, label], i) =>
+    wrap.append(h('nav', { class: 'rva-steps', 'aria-label': 'Workflow' }, STEPS.map(([k, label], i) =>
       link(`/c/${id}/${k}`, { 'aria-current': step === k ? 'page' : null, class: done[k] ? 'is-done' : '' }, h('b', null, String(i + 1)), label))));
     const body = h('section');
     wrap.append(body);
@@ -156,8 +156,8 @@
   }
 
   function saveBar(getPatch, label = 'Save') {
-    return h('div', { class: 'ad-savebar' }, h('span', null, 'Changes are saved when you press save.'),
-      h('button', { class: 'ad-btn ad-btn--solid', type: 'submit' }, label));
+    return h('div', { class: 'rva-savebar' }, h('span', null, 'Changes are saved when you press save.'),
+      h('button', { class: 'rva-btn rva-btn--solid', type: 'submit' }, label));
   }
 
   // Every collection is deleted automatically: retention.js on the server.
@@ -173,7 +173,7 @@
     const v = (k) => C[k] || '';
     const inp = (k, attrs = {}) => h('input', Object.assign({ name: k, value: v(k) }, attrs));
     const expires = C.expires_at ? new Date(C.expires_at).toISOString().slice(0, 10) : '';
-    const form = h('form', { class: 'ad-form', onsubmit: async (e) => {
+    const form = h('form', { class: 'rva-form', onsubmit: async (e) => {
       e.preventDefault();
       const fd = new FormData(form);
       const patch = Object.fromEntries(fd.entries());
@@ -182,19 +182,19 @@
       delete patch.lang;
       await save(patch);
     } },
-    field('Collection title', inp('title', { required: true }), { cls: 'ad-field--full', hint: 'Shown large in the reveal. For Game Day the team names come from Design.' }),
+    field('Collection title', inp('title', { required: true }), { cls: 'rva-field--full', hint: 'Shown large in the reveal. For Game Day the team names come from Design.' }),
     field('Collection label', inp('subtitle', { placeholder: 'THE GAME DAY COLLECTION' }), { hint: 'Leave empty to use the template default.' }),
     field('Client language', h('select', { name: 'lang' }, h('option', { value: 'is' }, 'Íslenska'), h('option', { value: 'en' }, 'English')), { hint: 'Collection, gate page, email and card. Visitors can switch with the IS/EN button.' }),
     field('Link name', inp('slug'), { hint: `valthr.com/reveal/${C.slug}/… — the secret part after it is added automatically.` }),
-    h('div', { class: 'ad-section ad-label' }, 'Client'),
-    field('Client name', inp('client_name'), { cls: 'ad-field--4' }),
-    field('Client email', inp('client_email', { type: 'email' }), { cls: 'ad-field--4' }),
-    field('Phone', inp('client_phone', { type: 'tel' }), { cls: 'ad-field--4' }),
-    h('div', { class: 'ad-section ad-label' }, 'Event'),
-    field('Event name', inp('event_name'), { cls: 'ad-field--4' }),
-    field('Location', inp('location'), { cls: 'ad-field--4' }),
-    field('Date', inp('event_date', { type: 'date' }), { cls: 'ad-field--4' }),
-    field('Personal message', h('textarea', { name: 'message', value: v('message') }), { cls: 'ad-field--full', hint: 'Appears in the collection (Signature and Event show it as a full page) and in the delivery email.' }),
+    h('div', { class: 'rva-section rva-label' }, 'Client'),
+    field('Client name', inp('client_name'), { cls: 'rva-field--4' }),
+    field('Client email', inp('client_email', { type: 'email' }), { cls: 'rva-field--4' }),
+    field('Phone', inp('client_phone', { type: 'tel' }), { cls: 'rva-field--4' }),
+    h('div', { class: 'rva-section rva-label' }, 'Event'),
+    field('Event name', inp('event_name'), { cls: 'rva-field--4' }),
+    field('Location', inp('location'), { cls: 'rva-field--4' }),
+    field('Date', inp('event_date', { type: 'date' }), { cls: 'rva-field--4' }),
+    field('Personal message', h('textarea', { name: 'message', value: v('message') }), { cls: 'rva-field--full', hint: 'Appears in the collection (Signature and Event show it as a full page) and in the delivery email.' }),
     field('Expires', h('input', { type: 'date', name: 'expires_at', value: expires }), { hint: expiryHint() }),
     saveBar());
     form.querySelector('[name=lang]').value = C.settings.lang || 'is';
@@ -206,12 +206,12 @@
   const CONCURRENCY = 4;
 
   function photos(body) {
-    const drop = h('div', { class: 'ad-drop' },
-      h('p', { class: 'ad-h2' }, 'Drop photographs or a Lightroom export folder'),
-      h('p', { class: 'ad-muted' }, 'JPEG, PNG, TIFF or WebP. Files go straight to storage; originals are never altered.'),
+    const drop = h('div', { class: 'rva-drop' },
+      h('p', { class: 'rva-h2' }, 'Drop photographs or a Lightroom export folder'),
+      h('p', { class: 'rva-muted' }, 'JPEG, PNG, TIFF or WebP. Files go straight to storage; originals are never altered.'),
       h('div', { style: { display: 'flex', gap: '8px' } },
-        h('label', { class: 'ad-btn ad-btn--solid' }, 'Choose files', h('input', { type: 'file', multiple: true, accept: 'image/*', hidden: true, onchange: (e) => { enqueue([...e.target.files]); e.target.value = ''; } })),
-        h('label', { class: 'ad-btn' }, 'Choose folder', h('input', { type: 'file', multiple: true, webkitdirectory: true, hidden: true, onchange: (e) => { enqueue([...e.target.files]); e.target.value = ''; } }))));
+        h('label', { class: 'rva-btn rva-btn--solid' }, 'Choose files', h('input', { type: 'file', multiple: true, accept: 'image/*', hidden: true, onchange: (e) => { enqueue([...e.target.files]); e.target.value = ''; } })),
+        h('label', { class: 'rva-btn' }, 'Choose folder', h('input', { type: 'file', multiple: true, webkitdirectory: true, hidden: true, onchange: (e) => { enqueue([...e.target.files]); e.target.value = ''; } }))));
     ['dragenter', 'dragover'].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add('is-over'); }));
     ['dragleave', 'drop'].forEach((ev) => drop.addEventListener(ev, () => drop.classList.remove('is-over')));
     drop.addEventListener('drop', async (e) => {
@@ -219,7 +219,7 @@
       const files = await filesFromDrop(e.dataTransfer);
       enqueue(files);
     });
-    const queueEl = h('div', { class: 'ad-queue', hidden: true });
+    const queueEl = h('div', { class: 'rva-queue', hidden: true });
     body.append(drop, queueEl);
     uploader.render = () => renderQueue(queueEl);
     uploader.render();
@@ -227,8 +227,8 @@
     // grid + tools
     const sel = new Set();
     let lastClicked = null;
-    const tools = h('div', { class: 'ad-tools' });
-    const grid = h('div', { class: 'ad-grid', role: 'listbox', 'aria-multiselectable': 'true', 'aria-label': 'Photographs' });
+    const tools = h('div', { class: 'rva-tools' });
+    const grid = h('div', { class: 'rva-grid', role: 'listbox', 'aria-multiselectable': 'true', 'aria-label': 'Photographs' });
     body.append(tools, grid);
 
     function renderTools() {
@@ -237,12 +237,12 @@
       const processing = PHOTOS.filter((p) => p.status === 'queued' || p.status === 'processing' || p.status === 'uploading').length;
       const failed = PHOTOS.filter((p) => p.status === 'failed').length;
       const hiddenN = PHOTOS.filter((p) => p.hidden).length;
-      tools.append(h('span', null, `${PHOTOS.length} photos`), h('span', { class: 'ad-muted' }, `${ready} ready${processing ? ` · ${processing} processing` : ''}${hiddenN ? ` · ${hiddenN} hidden from guests` : ''}`));
-      if (failed) tools.append(h('button', { class: 'ad-btn ad-btn--sm ad-btn--danger', onclick: async () => { await api(`/collections/${C.id}/photos/retry`, { method: 'POST', body: {} }); refresh(); } }, `Retry ${failed} failed`));
+      tools.append(h('span', null, `${PHOTOS.length} photos`), h('span', { class: 'rva-muted' }, `${ready} ready${processing ? ` · ${processing} processing` : ''}${hiddenN ? ` · ${hiddenN} hidden from guests` : ''}`));
+      if (failed) tools.append(h('button', { class: 'rva-btn rva-btn--sm rva-btn--danger', onclick: async () => { await api(`/collections/${C.id}/photos/retry`, { method: 'POST', body: {} }); refresh(); } }, `Retry ${failed} failed`));
       tools.append(h('span', { class: 'sp' }));
       if (sel.size) {
         const cats = C.settings.categories || [];
-        const catSel = h('select', { class: 'ad-input', style: { width: 'auto', minHeight: '30px', padding: '0 8px' }, 'aria-label': 'Category' },
+        const catSel = h('select', { class: 'rva-input', style: { width: 'auto', minHeight: '30px', padding: '0 8px' }, 'aria-label': 'Category' },
           h('option', { value: '' }, 'Set category…'), cats.map((c) => h('option', { value: c }, c)), h('option', { value: '__none' }, 'No category'));
         catSel.addEventListener('change', async () => {
           if (!catSel.value) return;
@@ -258,18 +258,18 @@
         };
         const anyShown = PHOTOS.some((p) => sel.has(p.id) && !p.hidden);
         tools.append(h('span', null, `${sel.size} selected`), catSel,
-          h('button', { class: 'ad-btn ad-btn--sm', title: 'Guests on the guest link do not see hidden photographs. The client still does.', onclick: () => setHidden(anyShown) }, anyShown ? 'Hide from guests' : 'Show to guests'),
-          h('button', { class: 'ad-btn ad-btn--sm', onclick: () => { sel.clear(); renderGrid(); renderTools(); } }, 'Clear'),
-          h('button', { class: 'ad-btn ad-btn--sm ad-btn--danger', onclick: async () => {
+          h('button', { class: 'rva-btn rva-btn--sm', title: 'Guests on the guest link do not see hidden photographs. The client still does.', onclick: () => setHidden(anyShown) }, anyShown ? 'Hide from guests' : 'Show to guests'),
+          h('button', { class: 'rva-btn rva-btn--sm', onclick: () => { sel.clear(); renderGrid(); renderTools(); } }, 'Clear'),
+          h('button', { class: 'rva-btn rva-btn--sm rva-btn--danger', onclick: async () => {
             if (!confirm(`Delete ${sel.size} photographs? This removes the originals from storage.`)) return;
             await api(`/collections/${C.id}/photos/delete`, { method: 'POST', body: { ids: [...sel] } });
             sel.clear(); refresh();
           } }, 'Delete'));
       } else {
         tools.append(
-          h('button', { class: 'ad-btn ad-btn--sm', onclick: () => sortBy('time') }, 'Sort by time taken'),
-          h('button', { class: 'ad-btn ad-btn--sm', onclick: () => sortBy('name') }, 'Sort by filename'),
-          h('button', { class: 'ad-btn ad-btn--sm', onclick: () => { PHOTOS.forEach((p) => sel.add(p.id)); renderGrid(); renderTools(); } }, 'Select all'));
+          h('button', { class: 'rva-btn rva-btn--sm', onclick: () => sortBy('time') }, 'Sort by time taken'),
+          h('button', { class: 'rva-btn rva-btn--sm', onclick: () => sortBy('name') }, 'Sort by filename'),
+          h('button', { class: 'rva-btn rva-btn--sm', onclick: () => { PHOTOS.forEach((p) => sel.add(p.id)); renderGrid(); renderTools(); } }, 'Select all'));
       }
     }
     async function sortBy(kind) {
@@ -283,12 +283,12 @@
       grid.innerHTML = '';
       const revealSet = new Set(C.design.reveal || []);
       for (const p of PHOTOS) {
-        const el = h('div', { class: `ad-ph${sel.has(p.id) ? ' is-sel' : ''}`, role: 'option', 'aria-selected': String(sel.has(p.id)), tabindex: '0', draggable: 'true', 'data-id': p.id, title: p.filename },
-          p.thumb ? h('img', { src: p.thumb, alt: '', loading: 'lazy' }) : h('span', { class: `ad-ph__state${p.status === 'failed' ? ' ad-ph__state--failed' : ''}`, title: p.error || '' }, p.status),
-          C.design.cover === p.id ? h('span', { class: 'ad-badge' }, 'Cover') : null,
-          revealSet.has(p.id) ? h('span', { class: 'ad-badge ad-badge--reveal' }, 'Reveal') : null,
-          p.hidden ? h('span', { class: 'ad-badge ad-badge--hidden', title: 'Hidden from guests' }, 'Hidden') : null,
-          h('div', { class: 'ad-ph__meta' }, h('span', null, p.filename), h('span', null, p.category || '')));
+        const el = h('div', { class: `rva-ph${sel.has(p.id) ? ' is-sel' : ''}`, role: 'option', 'aria-selected': String(sel.has(p.id)), tabindex: '0', draggable: 'true', 'data-id': p.id, title: p.filename },
+          p.thumb ? h('img', { src: p.thumb, alt: '', loading: 'lazy' }) : h('span', { class: `rva-ph__state${p.status === 'failed' ? ' rva-ph__state--failed' : ''}`, title: p.error || '' }, p.status),
+          C.design.cover === p.id ? h('span', { class: 'rva-badge' }, 'Cover') : null,
+          revealSet.has(p.id) ? h('span', { class: 'rva-badge rva-badge--reveal' }, 'Reveal') : null,
+          p.hidden ? h('span', { class: 'rva-badge rva-badge--hidden', title: 'Hidden from guests' }, 'Hidden') : null,
+          h('div', { class: 'rva-ph__meta' }, h('span', null, p.filename), h('span', null, p.category || '')));
         el.addEventListener('click', (e) => {
           const ids = PHOTOS.map((x) => x.id);
           if (e.shiftKey && lastClicked) {
@@ -429,22 +429,22 @@
     el.innerHTML = '';
     const pct = uploader.bytesTotal ? Math.min(100, (uploader.bytesDone / uploader.bytesTotal) * 100) : 0;
     const running = uploader.active || uploader.queue.length;
-    el.append(h('div', { class: 'ad-queue__row' },
+    el.append(h('div', { class: 'rva-queue__row' },
       h('b', null, running ? (uploader.paused ? 'Paused' : 'Uploading') : 'Upload finished'),
       h('span', null, `${uploader.done} / ${total} files`),
-      h('span', { class: 'ad-muted' }, `${fmtBytes(uploader.bytesDone)} of ${fmtBytes(uploader.bytesTotal)}`),
+      h('span', { class: 'rva-muted' }, `${fmtBytes(uploader.bytesDone)} of ${fmtBytes(uploader.bytesTotal)}`),
       h('span', { class: 'sp' }),
-      running ? h('button', { class: 'ad-btn ad-btn--sm', onclick: () => { uploader.paused = !uploader.paused; pump(); } }, uploader.paused ? 'Resume' : 'Pause') : null,
-      uploader.failed.length ? h('button', { class: 'ad-btn ad-btn--sm', onclick: () => { uploader.failed.forEach(({ job }) => { job.tries = 0; uploader.queue.push(job); }); uploader.failed = []; pump(); } }, `Retry ${uploader.failed.length} failed`) : null,
-      !running ? h('button', { class: 'ad-btn ad-btn--sm', onclick: () => { Object.assign(uploader, { done: 0, failed: [], bytesTotal: 0, bytesDone: 0 }); uploader.render(); } }, 'Clear') : null),
-    h('div', { class: 'ad-progress', role: 'progressbar', 'aria-valuenow': String(Math.round(pct)), 'aria-valuemin': '0', 'aria-valuemax': '100' }, h('i', { style: { width: `${pct}%` } })));
-    if (uploader.failed.length) el.append(h('div', { class: 'ad-failed' }, uploader.failed.map((f) => h('div', null, `${f.job.file.name}: ${f.error}`))));
+      running ? h('button', { class: 'rva-btn rva-btn--sm', onclick: () => { uploader.paused = !uploader.paused; pump(); } }, uploader.paused ? 'Resume' : 'Pause') : null,
+      uploader.failed.length ? h('button', { class: 'rva-btn rva-btn--sm', onclick: () => { uploader.failed.forEach(({ job }) => { job.tries = 0; uploader.queue.push(job); }); uploader.failed = []; pump(); } }, `Retry ${uploader.failed.length} failed`) : null,
+      !running ? h('button', { class: 'rva-btn rva-btn--sm', onclick: () => { Object.assign(uploader, { done: 0, failed: [], bytesTotal: 0, bytesDone: 0 }); uploader.render(); } }, 'Clear') : null),
+    h('div', { class: 'rva-progress', role: 'progressbar', 'aria-valuenow': String(Math.round(pct)), 'aria-valuemin': '0', 'aria-valuemax': '100' }, h('i', { style: { width: `${pct}%` } })));
+    if (uploader.failed.length) el.append(h('div', { class: 'rva-failed' }, uploader.failed.map((f) => h('div', null, `${f.job.file.name}: ${f.error}`))));
   }
 
   // ------------------------------------------------------- 3 design
   function typeSwatch(t) {
     const id = t.identity || {};
-    return h('i', { class: 'ad-swatch', style: { background: id.bg, color: id.ink, fontFamily: (META.fonts[id.display] || {}).css } }, 'Aa');
+    return h('i', { class: 'rva-swatch', style: { background: id.bg, color: id.ink, fontFamily: (META.fonts[id.display] || {}).css } }, 'Aa');
   }
   function design(body) {
     const s = C.settings;
@@ -453,8 +453,8 @@
     const idn = s.identity || {};
     const template = C.template;
     const type = META.templates.find((t) => t.id === template) || META.templates[0];
-    const tpls = h('div', { class: 'ad-new', style: { gridColumn: '1/-1' } }, META.templates.map((t) => h('button', {
-      type: 'button', class: 'ad-tpl', 'aria-pressed': String(t.id === template),
+    const tpls = h('div', { class: 'rva-new', style: { gridColumn: '1/-1' } }, META.templates.map((t) => h('button', {
+      type: 'button', class: 'rva-tpl', 'aria-pressed': String(t.id === template),
       onclick: async () => {
         if (t.id === template) return;
         if (!confirm(`Switch to ${t.name}? Look, intro and Studio templates change to the ${t.name} defaults. Photos, text, privacy and links stay.`)) return;
@@ -465,8 +465,8 @@
       const input = h('input', { type: 'color', name, value: idn[name] || fallback });
       const own = h('input', { type: 'checkbox', name: `${name}_own`, checked: !!idn[name] });
       input.addEventListener('input', () => { own.checked = true; });
-      return h('div', { class: 'ad-field ad-field--3' }, h('label', null, label),
-        h('div', { style: { display: 'flex', gap: '10px', alignItems: 'center' } }, input, h('label', { class: 'ad-check', style: { margin: 0 } }, own, 'Custom')));
+      return h('div', { class: 'rva-field rva-field--3' }, h('label', null, label),
+        h('div', { style: { display: 'flex', gap: '10px', alignItems: 'center' } }, input, h('label', { class: 'rva-check', style: { margin: 0 } }, own, 'Custom')));
     };
     const fontSelect = (name, def) => h('select', { name },
       h('option', { value: '' }, `Type default (${(META.fonts[def] || {}).name || def})`),
@@ -475,7 +475,7 @@
     const secsOut = h('output', null, `${secs.value} s`);
     secs.addEventListener('input', () => { secsOut.textContent = `${secs.value} s`; });
 
-    const form = h('form', { class: 'ad-form', onsubmit: async (e) => {
+    const form = h('form', { class: 'rva-form', onsubmit: async (e) => {
       e.preventDefault();
       const fd = new FormData(form);
       const ident = {};
@@ -502,42 +502,42 @@
       await save(patch);
       route();
     } },
-    h('div', { class: 'ad-label', style: { gridColumn: '1/-1' } }, 'Collection type'),
+    h('div', { class: 'rva-label', style: { gridColumn: '1/-1' } }, 'Collection type'),
     tpls,
-    h('div', { class: 'ad-section ad-label' }, 'Identity'),
-    h('p', { class: 'ad-muted', style: { gridColumn: '1/-1', margin: 0 } }, `Defaults come from ${type.name}. Change only what this client needs.`),
+    h('div', { class: 'rva-section rva-label' }, 'Identity'),
+    h('p', { class: 'rva-muted', style: { gridColumn: '1/-1', margin: 0 } }, `Defaults come from ${type.name}. Change only what this client needs.`),
     colour('bg', 'Background', type.identity.bg),
     colour('ink', 'Text', type.identity.ink),
     colour('accent', 'Accent', type.identity.accent),
-    field('Display typeface', fontSelect('display', type.identity.display), { cls: 'ad-field--3' }),
-    field('Body typeface', fontSelect('body', type.identity.body), { cls: 'ad-field--3' }),
-    field('Opens in', h('select', { name: 'defaultMode' }, ['gallery', 'story'].map((m) => h('option', { value: m }, m[0].toUpperCase() + m.slice(1)))), { cls: 'ad-field--3' }),
-    h('div', { class: 'ad-field ad-field--6' }, h('label', null, 'Options'),
-      template === 'portrait' || template === 'family' ? h('label', { class: 'ad-check' }, h('input', { type: 'checkbox', name: 'mono', checked: s.mono }), 'Black and white by default') : null),
-    h('div', { class: 'ad-section ad-label' }, 'Cinematic introduction'),
-    h('div', { class: 'ad-field ad-field--3' }, h('label', null, 'Intro'), h('label', { class: 'ad-check' }, h('input', { type: 'checkbox', name: 'intro', checked: s.intro }), 'Play the intro')),
-    field('Style', h('select', { name: 'style' }, h('option', { value: '' }, `Type default (${type.intro.style})`), Object.entries(META.introStyles).map(([k, l]) => h('option', { value: k, selected: io.style === k }, l))), { cls: 'ad-field--5' }),
-    h('div', { class: 'ad-field ad-field--4' }, h('label', null, 'Length'), h('div', { style: { display: 'flex', gap: '10px', alignItems: 'center' } }, secs, secsOut)),
-    h('div', { class: 'ad-field ad-field--6' }, h('label', null, 'Personal message'),
-      h('label', { class: 'ad-check' }, h('input', { type: 'checkbox', name: 'introMessage', checked: io.message == null ? ['family', 'love'].includes(template) : io.message }), 'Show the message from Details in the intro'),
+    field('Display typeface', fontSelect('display', type.identity.display), { cls: 'rva-field--3' }),
+    field('Body typeface', fontSelect('body', type.identity.body), { cls: 'rva-field--3' }),
+    field('Opens in', h('select', { name: 'defaultMode' }, ['gallery', 'story'].map((m) => h('option', { value: m }, m[0].toUpperCase() + m.slice(1)))), { cls: 'rva-field--3' }),
+    h('div', { class: 'rva-field rva-field--6' }, h('label', null, 'Options'),
+      template === 'portrait' || template === 'family' ? h('label', { class: 'rva-check' }, h('input', { type: 'checkbox', name: 'mono', checked: s.mono }), 'Black and white by default') : null),
+    h('div', { class: 'rva-section rva-label' }, 'Cinematic introduction'),
+    h('div', { class: 'rva-field rva-field--3' }, h('label', null, 'Intro'), h('label', { class: 'rva-check' }, h('input', { type: 'checkbox', name: 'intro', checked: s.intro }), 'Play the intro')),
+    field('Style', h('select', { name: 'style' }, h('option', { value: '' }, `Type default (${type.intro.style})`), Object.entries(META.introStyles).map(([k, l]) => h('option', { value: k, selected: io.style === k }, l))), { cls: 'rva-field--5' }),
+    h('div', { class: 'rva-field rva-field--4' }, h('label', null, 'Length'), h('div', { style: { display: 'flex', gap: '10px', alignItems: 'center' } }, secs, secsOut)),
+    h('div', { class: 'rva-field rva-field--6' }, h('label', null, 'Personal message'),
+      h('label', { class: 'rva-check' }, h('input', { type: 'checkbox', name: 'introMessage', checked: io.message == null ? ['family', 'love'].includes(template) : io.message }), 'Show the message from Details in the intro'),
       h('small', null, C.message ? `“${C.message.slice(0, 80)}${C.message.length > 80 ? '…' : ''}”` : 'No message written yet (Details).')),
     musicField(),
-    h('div', { class: 'ad-field ad-field--full' }, h('label', null, 'Intro photographs'),
+    h('div', { class: 'rva-field rva-field--full' }, h('label', null, 'Intro photographs'),
       h('small', null, 'Choose and order them in Highlights. The intro plays them in that order and ends on the cover.')),
-    field('Categories / chapters', h('input', { name: 'categories', value: (s.categories || []).join(', ') }), { cls: 'ad-field--full', hint: 'Comma separated, in the order they should appear. Assign photos to them in step 2.' }));
+    field('Categories / chapters', h('input', { name: 'categories', value: (s.categories || []).join(', ') }), { cls: 'rva-field--full', hint: 'Comma separated, in the order they should appear. Assign photos to them in step 2.' }));
     form.querySelector('[name=defaultMode]').value = s.defaultMode || 'story';
 
     if (template === 'sport') {
-      form.append(h('div', { class: 'ad-section ad-label' }, 'Match'),
-        field('Home team', h('input', { name: 'home', value: gd.home || '' }), { cls: 'ad-field--4' }),
-        field('Score', h('input', { name: 'homeScore', value: gd.homeScore || '', inputmode: 'numeric' }), { cls: 'ad-field--2 ad-field--3' }),
-        field('Colour', h('input', { type: 'color', name: 'homeColor', value: gd.homeColor || '#ffffff' }), { cls: 'ad-field--3' }),
+      form.append(h('div', { class: 'rva-section rva-label' }, 'Match'),
+        field('Home team', h('input', { name: 'home', value: gd.home || '' }), { cls: 'rva-field--4' }),
+        field('Score', h('input', { name: 'homeScore', value: gd.homeScore || '', inputmode: 'numeric' }), { cls: 'rva-field--2 rva-field--3' }),
+        field('Colour', h('input', { type: 'color', name: 'homeColor', value: gd.homeColor || '#ffffff' }), { cls: 'rva-field--3' }),
         logoField('home', gd.homeLogo),
-        field('Away team', h('input', { name: 'away', value: gd.away || '' }), { cls: 'ad-field--4' }),
-        field('Score', h('input', { name: 'awayScore', value: gd.awayScore || '', inputmode: 'numeric' }), { cls: 'ad-field--3' }),
-        field('Colour', h('input', { type: 'color', name: 'awayColor', value: gd.awayColor || '#8a8a8a' }), { cls: 'ad-field--3' }),
+        field('Away team', h('input', { name: 'away', value: gd.away || '' }), { cls: 'rva-field--4' }),
+        field('Score', h('input', { name: 'awayScore', value: gd.awayScore || '', inputmode: 'numeric' }), { cls: 'rva-field--3' }),
+        field('Colour', h('input', { type: 'color', name: 'awayColor', value: gd.awayColor || '#8a8a8a' }), { cls: 'rva-field--3' }),
         logoField('away', gd.awayLogo),
-        field('Competition / round', h('input', { name: 'competition', value: gd.competition || '' }), { cls: 'ad-field--full' }));
+        field('Competition / round', h('input', { name: 'competition', value: gd.competition || '' }), { cls: 'rva-field--full' }));
     }
     form.append(saveBar());
     body.append(form);
@@ -550,13 +550,13 @@
       const fd = new FormData(); fd.append('file', f);
       try { C = await api(`/collections/${C.id}/music`, { method: 'POST', body: fd }); toast('Music saved'); route(); } catch (err) { toast(err.message, true); }
     } });
-    return h('div', { class: 'ad-field ad-field--6' }, h('label', null, 'Music (optional)'),
+    return h('div', { class: 'rva-field rva-field--6' }, h('label', null, 'Music (optional)'),
       m ? h('div', { style: { display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' } },
         h('audio', { controls: true, preload: 'none', src: `${BASE}/api/collections/${C.id}/music`, style: { height: '32px', maxWidth: '220px' } }),
-        h('span', { class: 'ad-muted' }, m.name),
-        h('label', { class: 'ad-btn ad-btn--sm' }, 'Replace', input),
-        h('button', { type: 'button', class: 'ad-btn ad-btn--sm', onclick: async () => { C = await api(`/collections/${C.id}/music`, { method: 'DELETE' }); toast('Music removed'); route(); } }, 'Remove'))
-        : h('label', { class: 'ad-btn ad-btn--sm', style: { alignSelf: 'flex-start' } }, 'Upload MP3 / M4A', input),
+        h('span', { class: 'rva-muted' }, m.name),
+        h('label', { class: 'rva-btn rva-btn--sm' }, 'Replace', input),
+        h('button', { type: 'button', class: 'rva-btn rva-btn--sm', onclick: async () => { C = await api(`/collections/${C.id}/music`, { method: 'DELETE' }); toast('Music removed'); route(); } }, 'Remove'))
+        : h('label', { class: 'rva-btn rva-btn--sm', style: { alignSelf: 'flex-start' } }, 'Upload MP3 / M4A', input),
       h('small', null, 'Only music you hold a licence for. Clients choose sound on or off before the intro; it never autoplays.'));
   }
   function logoField(side, current) {
@@ -570,41 +570,41 @@
         toast('Logo saved');
       } catch (err) { toast(err.message, true); }
     } });
-    return h('div', { class: 'ad-field ad-field--2', style: { gridColumn: 'span 2' } }, h('label', null, 'Logo'),
-      h('div', { style: { display: 'flex', gap: '8px', alignItems: 'center' } }, preview, h('label', { class: 'ad-btn ad-btn--sm' }, current ? 'Replace' : 'Upload', input)));
+    return h('div', { class: 'rva-field rva-field--2', style: { gridColumn: 'span 2' } }, h('label', null, 'Logo'),
+      h('div', { style: { display: 'flex', gap: '8px', alignItems: 'center' } }, preview, h('label', { class: 'rva-btn rva-btn--sm' }, current ? 'Replace' : 'Upload', input)));
   }
 
   // --------------------------------------------------- 4 highlights
   function highlights(body) {
     const ready = PHOTOS.filter((p) => p.status === 'ready');
-    if (!ready.length) { body.append(h('p', { class: 'ad-muted' }, 'Upload photographs first. Highlights are suggested automatically once they are processed.')); return; }
+    if (!ready.length) { body.append(h('p', { class: 'rva-muted' }, 'Upload photographs first. Highlights are suggested automatically once they are processed.')); return; }
     let reveal = (C.design.reveal || []).filter((id) => ready.find((p) => p.id === id));
     let cover = C.design.cover;
     const manual = C.design.manual || {};
-    const thumb = (p, extra = {}) => h('div', Object.assign({ class: 'ad-ph', tabindex: '0', role: 'button', title: p.filename }, extra), h('img', { src: p.thumb, alt: p.filename, loading: 'lazy' }));
-    const revealStrip = h('div', { class: 'ad-strip' });
+    const thumb = (p, extra = {}) => h('div', Object.assign({ class: 'rva-ph', tabindex: '0', role: 'button', title: p.filename }, extra), h('img', { src: p.thumb, alt: p.filename, loading: 'lazy' }));
+    const revealStrip = h('div', { class: 'rva-strip' });
     function renderReveal() {
       revealStrip.innerHTML = '';
       reveal.forEach((id, i) => {
         const p = ready.find((x) => x.id === id);
         if (!p) return;
         const t = thumb(p);
-        t.append(h('span', { class: 'ad-badge' }, String(i + 1)),
-          h('div', { class: 'ad-ph__meta' },
+        t.append(h('span', { class: 'rva-badge' }, String(i + 1)),
+          h('div', { class: 'rva-ph__meta' },
             h('button', { type: 'button', 'aria-label': 'Move earlier', onclick: (e) => { e.stopPropagation(); if (i) { [reveal[i - 1], reveal[i]] = [reveal[i], reveal[i - 1]]; renderReveal(); } } }, '←'),
             h('button', { type: 'button', 'aria-label': 'Remove', onclick: (e) => { e.stopPropagation(); reveal.splice(i, 1); renderReveal(); renderAll(); } }, '✕'),
             h('button', { type: 'button', 'aria-label': 'Move later', onclick: (e) => { e.stopPropagation(); if (i < reveal.length - 1) { [reveal[i + 1], reveal[i]] = [reveal[i], reveal[i + 1]]; renderReveal(); } } }, '→')));
         revealStrip.append(t);
       });
-      if (!reveal.length) revealStrip.append(h('p', { class: 'ad-muted' }, 'No reveal frames. Pick 5–10 below.'));
+      if (!reveal.length) revealStrip.append(h('p', { class: 'rva-muted' }, 'No reveal frames. Pick 5–10 below.'));
     }
-    const all = h('div', { class: 'ad-grid' });
+    const all = h('div', { class: 'rva-grid' });
     function renderAll() {
       all.innerHTML = '';
       for (const p of ready) {
-        const t = thumb(p, { class: `ad-ph${reveal.includes(p.id) ? ' is-sel' : ''}` });
-        if (cover === p.id) t.append(h('span', { class: 'ad-badge' }, 'Cover'));
-        t.append(h('div', { class: 'ad-ph__meta' },
+        const t = thumb(p, { class: `rva-ph${reveal.includes(p.id) ? ' is-sel' : ''}` });
+        if (cover === p.id) t.append(h('span', { class: 'rva-badge' }, 'Cover'));
+        t.append(h('div', { class: 'rva-ph__meta' },
           h('button', { type: 'button', onclick: (e) => { e.stopPropagation(); cover = p.id; renderAll(); } }, cover === p.id ? '★ Cover' : '☆ Cover'),
           h('span', null, p.orientation || '')));
         t.addEventListener('click', () => {
@@ -617,16 +617,16 @@
       }
     }
     body.append(
-      h('div', { class: 'ad-head' },
-        h('div', null, h('h2', { class: 'ad-h2' }, 'Cinematic reveal'), h('p', { class: 'ad-muted' }, manual.reveal ? 'Hand-picked.' : 'Suggested automatically: spread across the collection, alternating orientation.')),
+      h('div', { class: 'rva-head' },
+        h('div', null, h('h2', { class: 'rva-h2' }, 'Cinematic reveal'), h('p', { class: 'rva-muted' }, manual.reveal ? 'Hand-picked.' : 'Suggested automatically: spread across the collection, alternating orientation.')),
         h('div', { style: { display: 'flex', gap: '8px' } },
-          h('button', { class: 'ad-btn', onclick: async () => { C = await api(`/collections/${C.id}/autodesign`, { method: 'POST', body: { reset: ['reveal', 'cover', 'story'] } }); toast('Suggestions regenerated'); route(); } }, 'Regenerate suggestions'),
-          h('button', { class: 'ad-btn ad-btn--solid', onclick: async () => { await save({ design: { reveal, cover } }, 'Highlights saved'); } }, 'Save highlights'))),
+          h('button', { class: 'rva-btn', onclick: async () => { C = await api(`/collections/${C.id}/autodesign`, { method: 'POST', body: { reset: ['reveal', 'cover', 'story'] } }); toast('Suggestions regenerated'); route(); } }, 'Regenerate suggestions'),
+          h('button', { class: 'rva-btn rva-btn--solid', onclick: async () => { await save({ design: { reveal, cover } }, 'Highlights saved'); } }, 'Save highlights'))),
       revealStrip,
-      h('p', { class: 'ad-muted', style: { margin: '20px 0 12px' } }, 'Click a photograph to add or remove it from the reveal. Use ☆ to set the cover.'),
+      h('p', { class: 'rva-muted', style: { margin: '20px 0 12px' } }, 'Click a photograph to add or remove it from the reveal. Use ☆ to set the cover.'),
       all,
-      h('div', { class: 'ad-head', style: { marginTop: '36px' } },
-        h('div', null, h('h2', { class: 'ad-h2' }, 'Story layout'), h('p', { class: 'ad-muted' }, `${(C.design.story || []).length} editorial blocks, built from orientation and categories. ${manual.story ? '' : 'Rebuilt automatically when photos or categories change.'}`))));
+      h('div', { class: 'rva-head', style: { marginTop: '36px' } },
+        h('div', null, h('h2', { class: 'rva-h2' }, 'Story layout'), h('p', { class: 'rva-muted' }, `${(C.design.story || []).length} editorial blocks, built from orientation and categories. ${manual.story ? '' : 'Rebuilt automatically when photos or categories change.'}`))));
     renderReveal(); renderAll();
   }
 
@@ -635,7 +635,7 @@
     const s = C.settings;
     const pm = s.permissions, pv = s.privacy;
     const formats = META.formats;
-    const form = h('form', { class: 'ad-form', onsubmit: async (e) => {
+    const form = h('form', { class: 'rva-form', onsubmit: async (e) => {
       e.preventDefault();
       const fd = new FormData(form);
       const patch = {
@@ -677,63 +677,63 @@
       await save(patch);
       route();
     } });
-    const radio = (name, value, label, hint, current) => h('label', { class: 'ad-check', style: { alignItems: 'flex-start' } },
+    const radio = (name, value, label, hint, current) => h('label', { class: 'rva-check', style: { alignItems: 'flex-start' } },
       h('input', { type: 'radio', name, value, checked: current === value, style: { marginTop: '3px' } }), h('span', null, label, hint ? h('small', { style: { display: 'block', color: 'var(--muted)', fontSize: '12px', marginTop: '2px' } }, hint) : null));
-    const cb = (name, value, label, on) => h('label', { class: 'ad-check' }, h('input', { type: 'checkbox', name, value, checked: on }), label);
+    const cb = (name, value, label, on) => h('label', { class: 'rva-check' }, h('input', { type: 'checkbox', name, value, checked: on }), label);
     form.append(
-      h('div', { class: 'ad-field ad-field--full' }, h('label', null, 'Who can open the collection'),
+      h('div', { class: 'rva-field rva-field--full' }, h('label', null, 'Who can open the collection'),
         radio('access', 'link', 'Anyone with the private link', 'Unlisted. The link contains a random 96-bit key.', pv.access),
         radio('access', 'pin', 'Private link + PIN', 'Good for printed QR cards and youth teams.', pv.access),
         radio('access', 'email', 'Private link + email code', 'Only the client email and the addresses below. A one-time code is emailed.', pv.access),
         C.template === 'family' ? h('small', null, 'Family collections cannot be public. Children\u2019s photographs stay behind a private link.')
           : radio('access', 'public', 'Public', 'Anyone who knows valthr.com/reveal/' + C.slug + '. Still not indexed by search engines.', pv.access)),
-      field('PIN', h('input', { name: 'pin', placeholder: C.has_pin ? `Current: ${C.pin || 'set'} — type to change` : '4–8 digits', inputmode: 'numeric', maxlength: '12', autocomplete: 'off' }), { cls: 'ad-field--4' }),
-      field('Allowed emails', h('input', { name: 'allowedEmails', value: (pv.allowedEmails || []).join(', ') }), { cls: 'ad-field--8', hint: 'For email access. The client email is always allowed.' }),
-      h('div', { class: 'ad-field ad-field--full' }, h('label', null, 'Previews'), cb('watermark', 'on', 'Watermark all previews (originals stay clean)', pv.watermark)),
-      field('Download PIN', h('input', { name: 'downloadPin', placeholder: C.has_download_pin ? `Current: ${C.download_pin || 'set'} — type to change` : 'None', inputmode: 'numeric', maxlength: '12', autocomplete: 'off' }), { cls: 'ad-field--4', hint: 'Viewing stays open; downloading asks for this PIN once per browser. Use it to hold back files until the invoice is paid.' }),
-      C.has_download_pin ? h('div', { class: 'ad-field ad-field--4' }, h('label', null, '\u00a0'), cb('downloadPinClear', 'on', 'Remove download PIN', false)) : null,
-      h('div', { class: 'ad-section ad-label' }, 'Downloads'),
-      h('div', { class: 'ad-field' }, cb('download', 'on', 'Allow downloads', pm.download), cb('downloadOriginal', 'on', 'Allow original files', pm.downloadOriginal), cb('zip', 'on', 'Allow ZIP of all / selected', pm.zip)),
-      h('div', { class: 'ad-field' }, h('label', null, 'Formats offered'), Object.entries(formats).map(([k, f]) => cb('formats', k, `${f.label}${f.w ? ` · ${f.w}×${f.h}` : ''}`, (pm.formats || []).includes(k)))),
-      h('div', { class: 'ad-section ad-label' }, 'Sharing and Social Studio'),
-      h('div', { class: 'ad-field' }, cb('share', 'on', 'Allow sharing single photographs', pm.share), cb('social', 'on', 'Enable Social Studio', pm.social),
+      field('PIN', h('input', { name: 'pin', placeholder: C.has_pin ? `Current: ${C.pin || 'set'} — type to change` : '4–8 digits', inputmode: 'numeric', maxlength: '12', autocomplete: 'off' }), { cls: 'rva-field--4' }),
+      field('Allowed emails', h('input', { name: 'allowedEmails', value: (pv.allowedEmails || []).join(', ') }), { cls: 'rva-field--8', hint: 'For email access. The client email is always allowed.' }),
+      h('div', { class: 'rva-field rva-field--full' }, h('label', null, 'Previews'), cb('watermark', 'on', 'Watermark all previews (originals stay clean)', pv.watermark)),
+      field('Download PIN', h('input', { name: 'downloadPin', placeholder: C.has_download_pin ? `Current: ${C.download_pin || 'set'} — type to change` : 'None', inputmode: 'numeric', maxlength: '12', autocomplete: 'off' }), { cls: 'rva-field--4', hint: 'Viewing stays open; downloading asks for this PIN once per browser. Use it to hold back files until the invoice is paid.' }),
+      C.has_download_pin ? h('div', { class: 'rva-field rva-field--4' }, h('label', null, '\u00a0'), cb('downloadPinClear', 'on', 'Remove download PIN', false)) : null,
+      h('div', { class: 'rva-section rva-label' }, 'Downloads'),
+      h('div', { class: 'rva-field' }, cb('download', 'on', 'Allow downloads', pm.download), cb('downloadOriginal', 'on', 'Allow original files', pm.downloadOriginal), cb('zip', 'on', 'Allow ZIP of all / selected', pm.zip)),
+      h('div', { class: 'rva-field' }, h('label', null, 'Formats offered'), Object.entries(formats).map(([k, f]) => cb('formats', k, `${f.label}${f.w ? ` · ${f.w}×${f.h}` : ''}`, (pm.formats || []).includes(k)))),
+      h('div', { class: 'rva-section rva-label' }, 'Sharing and Social Studio'),
+      h('div', { class: 'rva-field' }, cb('share', 'on', 'Allow sharing single photographs', pm.share), cb('social', 'on', 'Enable Social Studio', pm.social),
         h('label', { style: { marginTop: '10px' } }, `Templates for ${C.template}`),
         Object.entries(META.social).filter(([k, t]) => t.types.includes(C.template) || (META.socialDefaults[C.template] || []).includes(k)).map(([k, t]) => cb('socialTemplates', k, t.label, (pm.socialTemplates || []).includes(k))),
-        h('details', { style: { marginTop: '8px' } }, h('summary', { class: 'ad-muted', style: { cursor: 'pointer' } }, 'Other templates'),
+        h('details', { style: { marginTop: '8px' } }, h('summary', { class: 'rva-muted', style: { cursor: 'pointer' } }, 'Other templates'),
           Object.entries(META.social).filter(([k, t]) => !(t.types.includes(C.template) || (META.socialDefaults[C.template] || []).includes(k))).map(([k, t]) => cb('socialTemplates', k, `${t.label}${t.types[0] !== '*' ? ` · ${t.types.join(', ')}` : ''}`, (pm.socialTemplates || []).includes(k))))),
-      h('div', { class: 'ad-field' }, h('label', null, 'Branding options'),
+      h('div', { class: 'rva-field' }, h('label', null, 'Branding options'),
         [['valthr', 'VALTHR mark (client can switch it off)'], ['text', 'Edit text on templates'], ...(C.template === 'sport' ? [['logos', 'Club logos']] : [])].map(([k, l]) => cb('branding', k, l, (pm.branding || {})[k] !== false))),
-      h('div', { class: 'ad-section ad-label' }, 'Guest link'),
-      h('div', { class: 'ad-field ad-field--full' },
+      h('div', { class: 'rva-section rva-label' }, 'Guest link'),
+      h('div', { class: 'rva-field rva-field--full' },
         cb('guestEnabled', 'on', 'Give guests their own link', s.guest.enabled),
         h('small', null, 'For weddings, parties and family events. Guests get a separate link with fewer rights, never see photographs you hide in Photos, and do not see the personal message. Revoking it does not affect the client link.')),
-      field('Guest PIN', h('input', { name: 'guestPin', placeholder: C.has_guest_pin ? `Current: ${C.guest_pin || 'set'} — type to change` : 'Optional', inputmode: 'numeric', maxlength: '12', autocomplete: 'off' }), { cls: 'ad-field--4', hint: 'Optional. Good when the guest QR is on tables at the venue.' }),
-      C.has_guest_pin ? h('div', { class: 'ad-field ad-field--4' }, h('label', null, '\u00a0'), cb('guestPinClear', 'on', 'Remove guest PIN', false)) : null,
-      h('div', { class: 'ad-field' }, h('label', null, 'Guests may'),
+      field('Guest PIN', h('input', { name: 'guestPin', placeholder: C.has_guest_pin ? `Current: ${C.guest_pin || 'set'} — type to change` : 'Optional', inputmode: 'numeric', maxlength: '12', autocomplete: 'off' }), { cls: 'rva-field--4', hint: 'Optional. Good when the guest QR is on tables at the venue.' }),
+      C.has_guest_pin ? h('div', { class: 'rva-field rva-field--4' }, h('label', null, '\u00a0'), cb('guestPinClear', 'on', 'Remove guest PIN', false)) : null,
+      h('div', { class: 'rva-field' }, h('label', null, 'Guests may'),
         cb('g_download', 'on', 'Download', s.guestPermissions.download), cb('g_downloadOriginal', 'on', 'Download original files', s.guestPermissions.downloadOriginal),
         cb('g_zip', 'on', 'Download ZIP', s.guestPermissions.zip), cb('g_share', 'on', 'Share single photographs', s.guestPermissions.share), cb('g_social', 'on', 'Use Social Studio', s.guestPermissions.social),
         h('small', null, 'Never more than the client: anything switched off above stays off for guests.')),
-      h('div', { class: 'ad-field' }, h('label', null, 'Guest formats'), Object.entries(formats).map(([k, f]) => cb('g_formats', k, `${f.label}${f.w ? ` · ${f.w}×${f.h}` : ''}`, (s.guestPermissions.formats || []).includes(k)))),
-      C.guestLink ? h('div', { class: 'ad-field ad-field--full' },
-        h('div', { class: 'ad-linkbox' }, h('input', { class: 'ad-input', readonly: true, value: C.guestLink }), h('button', { type: 'button', class: 'ad-btn', onclick: () => copy(C.guestLink) }, 'Copy'),
-          h('button', { type: 'button', class: 'ad-btn ad-btn--danger', onclick: async () => {
+      h('div', { class: 'rva-field' }, h('label', null, 'Guest formats'), Object.entries(formats).map(([k, f]) => cb('g_formats', k, `${f.label}${f.w ? ` · ${f.w}×${f.h}` : ''}`, (s.guestPermissions.formats || []).includes(k)))),
+      C.guestLink ? h('div', { class: 'rva-field rva-field--full' },
+        h('div', { class: 'rva-linkbox' }, h('input', { class: 'rva-input', readonly: true, value: C.guestLink }), h('button', { type: 'button', class: 'rva-btn', onclick: () => copy(C.guestLink) }, 'Copy'),
+          h('button', { type: 'button', class: 'rva-btn rva-btn--danger', onclick: async () => {
             if (!confirm('Revoke the guest link? Every guest loses access. The client link keeps working.')) return;
             C = await api(`/collections/${C.id}/rotate-guest`, { method: 'POST', body: {} }); toast('New guest link created'); route();
           } }, 'Revoke guest link')),
         h('small', null, h('a', { href: `${C.previewUrl}?as=guest`, target: '_blank' }, 'Preview as a guest ↗'))) : null,
-      h('div', { class: 'ad-section ad-label' }, 'Proofing'),
-      h('div', { class: 'ad-field ad-field--full' },
+      h('div', { class: 'rva-section rva-label' }, 'Proofing'),
+      h('div', { class: 'rva-field rva-field--full' },
         cb('pfEnabled', 'on', 'Ask the client to choose photographs for retouching or an album', s.proofing.enabled),
         h('small', null, 'The client marks favourites with ♥ and presses "Senda val". You get an email and the list appears under Selections, ready to paste into Lightroom.')),
-      field('Included in package', h('input', { name: 'pfLimit', type: 'number', min: '0', value: s.proofing.limit || '', placeholder: 'No limit' }), { cls: 'ad-field--4' }),
-      h('div', { class: 'ad-field ad-field--8' }, h('label', null, 'Rules'),
+      field('Included in package', h('input', { name: 'pfLimit', type: 'number', min: '0', value: s.proofing.limit || '', placeholder: 'No limit' }), { cls: 'rva-field--4' }),
+      h('div', { class: 'rva-field rva-field--8' }, h('label', null, 'Rules'),
         cb('pfExtra', 'on', 'Allow choosing more than the package (extras priced separately)', s.proofing.allowExtra !== false),
         cb('pfGuests', 'on', 'Guests can also submit selections', s.proofing.guests)),
-      field('Instructions', h('input', { name: 'pfInstructions', value: s.proofing.instructions || '', maxlength: '200', placeholder: 't.d. Veldu 30 myndir í albúmið fyrir 1. júní' }), { cls: 'ad-field--full', hint: 'Shown in the selection bar. Write it in the client\'s language.' }),
-      h('div', { class: 'ad-section ad-label' }, 'Link'),
-      h('div', { class: 'ad-field ad-field--full' },
-        h('div', { class: 'ad-linkbox' }, h('input', { class: 'ad-input', readonly: true, value: C.link }), h('button', { type: 'button', class: 'ad-btn', onclick: () => copy(C.link) }, 'Copy'),
-          h('button', { type: 'button', class: 'ad-btn ad-btn--danger', onclick: async () => {
+      field('Instructions', h('input', { name: 'pfInstructions', value: s.proofing.instructions || '', maxlength: '200', placeholder: 't.d. Veldu 30 myndir í albúmið fyrir 1. júní' }), { cls: 'rva-field--full', hint: 'Shown in the selection bar. Write it in the client\'s language.' }),
+      h('div', { class: 'rva-section rva-label' }, 'Link'),
+      h('div', { class: 'rva-field rva-field--full' },
+        h('div', { class: 'rva-linkbox' }, h('input', { class: 'rva-input', readonly: true, value: C.link }), h('button', { type: 'button', class: 'rva-btn', onclick: () => copy(C.link) }, 'Copy'),
+          h('button', { type: 'button', class: 'rva-btn rva-btn--danger', onclick: async () => {
             if (!confirm('Revoke the current link? Everyone who has it, and every open session, loses access. A new link is created.')) return;
             C = await api(`/collections/${C.id}/rotate`, { method: 'POST', body: {} }); toast('New link created'); route();
           } }, 'Revoke and replace'))),
@@ -745,16 +745,16 @@
   function preview(body) {
     const url = `${C.previewUrl}?replay=1`;
     const frame = (w, hgt, scale, label) => {
-      const box = h('div', { class: 'ad-frame', style: { width: `${w * scale}px`, height: `${hgt * scale}px` } },
+      const box = h('div', { class: 'rva-frame', style: { width: `${w * scale}px`, height: `${hgt * scale}px` } },
         h('iframe', { src: url, title: `${label} preview`, style: { width: `${w}px`, height: `${hgt}px`, transform: `scale(${scale})` }, loading: 'lazy' }));
-      return h('div', null, h('p', { class: 'ad-label', style: { marginBottom: '8px' } }, `${label} · ${w}×${hgt}`), box);
+      return h('div', null, h('p', { class: 'rva-label', style: { marginBottom: '8px' } }, `${label} · ${w}×${hgt}`), box);
     };
     const avail = Math.min(innerWidth - 48, 1272);
     const dScale = Math.min(0.62, (avail - 300) / 1440);
     body.append(
-      h('div', { class: 'ad-head' }, h('p', { class: 'ad-muted' }, 'Previews are not counted as visits. They work before publishing.'),
-        h('button', { class: 'ad-btn', onclick: () => { body.innerHTML = ''; preview(body); } }, 'Replay both')),
-      h('div', { class: 'ad-previews' }, frame(390, 844, 0.72, 'Mobile'), frame(1440, 900, Math.max(0.3, dScale), 'Desktop')));
+      h('div', { class: 'rva-head' }, h('p', { class: 'rva-muted' }, 'Previews are not counted as visits. They work before publishing.'),
+        h('button', { class: 'rva-btn', onclick: () => { body.innerHTML = ''; preview(body); } }, 'Replay both')),
+      h('div', { class: 'rva-previews' }, frame(390, 844, 0.72, 'Mobile'), frame(1440, 900, Math.max(0.3, dScale), 'Desktop')));
   }
 
   // ------------------------------------------------------ 7 publish
@@ -773,30 +773,30 @@
       [C.expires_at && C.expires_at < Date.now() ? 'err' : 'ok', C.expires_at ? `Expires ${fmtDate(C.expires_at)}` : `Expires ${(C.retention || {}).retentionDays || 365} days after publishing`],
       [C.delete_at && C.delete_at - Date.now() < 30 * 864e5 ? 'warn' : 'ok', C.delete_at ? `Deleted automatically ${fmtDate(C.delete_at)}` : 'Automatic deletion off'],
     ];
-    const act = (path, label, cls = 'ad-btn', confirmText) => h('button', { class: cls, onclick: async () => {
+    const act = (path, label, cls = 'rva-btn', confirmText) => h('button', { class: cls, onclick: async () => {
       if (confirmText && !confirm(confirmText)) return;
       const r = await api(`/collections/${C.id}/${path}`, { method: 'POST', body: {} });
       if (path === 'duplicate') { toast('Duplicated'); return nav(`/c/${r.id}/details`); }
       C = r; toast(label); route();
     } }, label);
     body.append(
-      h('ul', { class: 'ad-check-list' }, items.map(([cls, t]) => h('li', { class: cls === 'ok' ? '' : cls }, t))),
+      h('ul', { class: 'rva-check-list' }, items.map(([cls, t]) => h('li', { class: cls === 'ok' ? '' : cls }, t))),
       h('div', { style: { display: 'flex', gap: '8px', margin: '24px 0', flexWrap: 'wrap' } },
-        C.status === 'published' ? act('unpublish', 'Unpublish') : act('publish', 'Publish', 'ad-btn ad-btn--solid'),
+        C.status === 'published' ? act('unpublish', 'Unpublish') : act('publish', 'Publish', 'rva-btn rva-btn--solid'),
         act('duplicate', 'Duplicate'),
-        C.status === 'archived' ? act('restore', 'Restore') : act('archive', 'Archive', 'ad-btn', 'Archive this collection? The link stops working until you restore it.'),
-        h('button', { class: 'ad-btn ad-btn--danger', onclick: async () => {
+        C.status === 'archived' ? act('restore', 'Restore') : act('archive', 'Archive', 'rva-btn', 'Archive this collection? The link stops working until you restore it.'),
+        h('button', { class: 'rva-btn rva-btn--danger', onclick: async () => {
           if (prompt(`Type DELETE to permanently remove "${C.title}" and all its files.`) !== 'DELETE') return;
           await api(`/collections/${C.id}`, { method: 'DELETE' }); toast('Deleted'); nav('/');
         } }, 'Delete')),
-      C.status === 'published' ? h('div', null, h('p', { class: 'ad-label', style: { marginBottom: '8px' } }, 'Client link'),
-        h('div', { class: 'ad-linkbox' }, h('input', { class: 'ad-input', readonly: true, value: C.link }), h('button', { class: 'ad-btn', onclick: () => copy(C.link) }, 'Copy'), link(`/c/${C.id}/deliver`, { class: 'ad-btn ad-btn--solid' }, 'Deliver →'))) : null);
+      C.status === 'published' ? h('div', null, h('p', { class: 'rva-label', style: { marginBottom: '8px' } }, 'Client link'),
+        h('div', { class: 'rva-linkbox' }, h('input', { class: 'rva-input', readonly: true, value: C.link }), h('button', { class: 'rva-btn', onclick: () => copy(C.link) }, 'Copy'), link(`/c/${C.id}/deliver`, { class: 'rva-btn rva-btn--solid' }, 'Deliver →'))) : null);
   }
 
   // ------------------------------------------------------ 8 deliver
   function deliver(body) {
-    const to = h('input', { class: 'ad-input', type: 'email', value: C.client_email || '', placeholder: 'client@example.com', 'aria-label': 'Send to' });
-    const sendBtn = h('button', { class: 'ad-btn ad-btn--solid', disabled: C.status !== 'published', onclick: async () => {
+    const to = h('input', { class: 'rva-input', type: 'email', value: C.client_email || '', placeholder: 'client@example.com', 'aria-label': 'Send to' });
+    const sendBtn = h('button', { class: 'rva-btn rva-btn--solid', disabled: C.status !== 'published', onclick: async () => {
       sendBtn.disabled = true;
       try {
         const r = await api(`/collections/${C.id}/email`, { method: 'POST', body: { to: to.value } });
@@ -804,67 +804,67 @@
       } catch (e) { toast(e.message, true); }
       sendBtn.disabled = false;
     } }, 'Send delivery email');
-    body.append(h('div', { class: 'ad-cols' },
+    body.append(h('div', { class: 'rva-cols' },
       h('div', null,
-        h('h2', { class: 'ad-h2', style: { marginBottom: '12px' } }, 'Email'),
-        C.status !== 'published' ? h('p', { class: 'ad-error', style: { marginBottom: '12px' } }, 'Publish the collection before sending.') : null,
-        C.settings.deliveredAt ? h('p', { class: 'ad-muted', style: { marginBottom: '12px' } }, `Last sent to ${C.settings.deliveredTo} on ${fmtDate(C.settings.deliveredAt)}`) : null,
-        h('div', { class: 'ad-linkbox', style: { marginBottom: '16px' } }, to, sendBtn),
+        h('h2', { class: 'rva-h2', style: { marginBottom: '12px' } }, 'Email'),
+        C.status !== 'published' ? h('p', { class: 'rva-error', style: { marginBottom: '12px' } }, 'Publish the collection before sending.') : null,
+        C.settings.deliveredAt ? h('p', { class: 'rva-muted', style: { marginBottom: '12px' } }, `Last sent to ${C.settings.deliveredTo} on ${fmtDate(C.settings.deliveredAt)}`) : null,
+        h('div', { class: 'rva-linkbox', style: { marginBottom: '16px' } }, to, sendBtn),
         h('iframe', { src: `${BASE}/print/${C.id}/email`, title: 'Email preview', style: { width: '100%', height: '720px', border: '1px solid var(--line)', background: '#0a0a0a' } })),
       h('div', null,
-        h('h2', { class: 'ad-h2', style: { marginBottom: '12px' } }, 'QR and printed card'),
-        h('div', { class: 'ad-qr' }, h('img', { src: `${BASE}/api/collections/${C.id}/qr.svg`, alt: 'QR code for the client link' })),
+        h('h2', { class: 'rva-h2', style: { marginBottom: '12px' } }, 'QR and printed card'),
+        h('div', { class: 'rva-qr' }, h('img', { src: `${BASE}/api/collections/${C.id}/qr.svg`, alt: 'QR code for the client link' })),
         h('div', { style: { display: 'flex', gap: '8px', margin: '14px 0 28px', flexWrap: 'wrap' } },
-          h('a', { class: 'ad-btn', href: `${BASE}/api/collections/${C.id}/qr.svg?light=1`, download: `VALTHR_${C.slug}_qr.svg` }, 'Download QR (SVG)'),
-          h('a', { class: 'ad-btn ad-btn--solid', href: `${BASE}/print/${C.id}/card`, target: '_blank' }, 'Open printable card')),
-        h('p', { class: 'ad-label', style: { marginBottom: '8px' } }, 'Link'),
-        h('div', { class: 'ad-linkbox' }, h('input', { class: 'ad-input', readonly: true, value: C.link }), h('button', { class: 'ad-btn', onclick: () => copy(C.link) }, 'Copy')),
+          h('a', { class: 'rva-btn', href: `${BASE}/api/collections/${C.id}/qr.svg?light=1`, download: `VALTHR_${C.slug}_qr.svg` }, 'Download QR (SVG)'),
+          h('a', { class: 'rva-btn rva-btn--solid', href: `${BASE}/print/${C.id}/card`, target: '_blank' }, 'Open printable card')),
+        h('p', { class: 'rva-label', style: { marginBottom: '8px' } }, 'Link'),
+        h('div', { class: 'rva-linkbox' }, h('input', { class: 'rva-input', readonly: true, value: C.link }), h('button', { class: 'rva-btn', onclick: () => copy(C.link) }, 'Copy')),
         C.settings.privacy.access === 'pin' && C.pin ? h('p', { style: { marginTop: '12px' } }, 'PIN: ', h('b', null, C.pin)) : null,
         C.download_pin ? h('p', { style: { marginTop: '6px' } }, 'Download PIN: ', h('b', null, C.download_pin)) : null,
         C.guestLink ? h('div', { style: { marginTop: '36px' } },
-          h('h2', { class: 'ad-h2', style: { marginBottom: '12px' } }, 'Guest link'),
-          h('div', { class: 'ad-qr' }, h('img', { src: `${BASE}/api/collections/${C.id}/qr.svg?link=guest`, alt: 'QR code for the guest link' })),
+          h('h2', { class: 'rva-h2', style: { marginBottom: '12px' } }, 'Guest link'),
+          h('div', { class: 'rva-qr' }, h('img', { src: `${BASE}/api/collections/${C.id}/qr.svg?link=guest`, alt: 'QR code for the guest link' })),
           h('div', { style: { display: 'flex', gap: '8px', margin: '14px 0', flexWrap: 'wrap' } },
-            h('a', { class: 'ad-btn', href: `${BASE}/api/collections/${C.id}/qr.svg?light=1&link=guest`, download: `VALTHR_${C.slug}_guest_qr.svg` }, 'Download guest QR (SVG)'),
-            h('a', { class: 'ad-btn ad-btn--solid', href: `${BASE}/print/${C.id}/card?link=guest`, target: '_blank' }, 'Open guest card')),
-          h('div', { class: 'ad-linkbox' }, h('input', { class: 'ad-input', readonly: true, value: C.guestLink }), h('button', { class: 'ad-btn', onclick: () => copy(C.guestLink) }, 'Copy')),
+            h('a', { class: 'rva-btn', href: `${BASE}/api/collections/${C.id}/qr.svg?light=1&link=guest`, download: `VALTHR_${C.slug}_guest_qr.svg` }, 'Download guest QR (SVG)'),
+            h('a', { class: 'rva-btn rva-btn--solid', href: `${BASE}/print/${C.id}/card?link=guest`, target: '_blank' }, 'Open guest card')),
+          h('div', { class: 'rva-linkbox' }, h('input', { class: 'rva-input', readonly: true, value: C.guestLink }), h('button', { class: 'rva-btn', onclick: () => copy(C.guestLink) }, 'Copy')),
           C.guest_pin ? h('p', { style: { marginTop: '12px' } }, 'Guest PIN: ', h('b', null, C.guest_pin)) : null,
-          h('p', { class: 'ad-muted', style: { marginTop: '8px', fontSize: '12px' } }, 'The delivery email includes this link so the client can pass it on.')) : null)));
+          h('p', { class: 'rva-muted', style: { marginTop: '8px', fontSize: '12px' } }, 'The delivery email includes this link so the client can pass it on.')) : null)));
   }
 
   // --------------------------------------------------- selections
   async function selections(body) {
     const list = await api(`/collections/${C.id}/selections`);
     const pf = C.settings.proofing;
-    body.append(h('div', { class: 'ad-head' },
-      h('div', null, h('h2', { class: 'ad-h2' }, 'Selections'),
-        h('p', { class: 'ad-muted' }, pf.enabled ? `Proofing is on${pf.limit ? ` · ${pf.limit} included` : ''}${pf.guests ? ' · guests can submit' : ''}.` : 'Proofing is off. Turn it on in Permissions.')),
-      link(`/c/${C.id}/permissions`, { class: 'ad-btn' }, 'Proofing settings')));
-    if (!list.length) { body.append(h('p', { class: 'ad-muted' }, 'No selections yet. They appear here as soon as someone presses "Senda val".')); return; }
+    body.append(h('div', { class: 'rva-head' },
+      h('div', null, h('h2', { class: 'rva-h2' }, 'Selections'),
+        h('p', { class: 'rva-muted' }, pf.enabled ? `Proofing is on${pf.limit ? ` · ${pf.limit} included` : ''}${pf.guests ? ' · guests can submit' : ''}.` : 'Proofing is off. Turn it on in Permissions.')),
+      link(`/c/${C.id}/permissions`, { class: 'rva-btn' }, 'Proofing settings')));
+    if (!list.length) { body.append(h('p', { class: 'rva-muted' }, 'No selections yet. They appear here as soon as someone presses "Senda val".')); return; }
     for (const s of list) {
       const over = pf.limit && s.count > pf.limit;
-      const card = h('article', { class: 'ad-sel' },
-        h('div', { class: 'ad-sel__head' },
+      const card = h('article', { class: 'rva-sel' },
+        h('div', { class: 'rva-sel__head' },
           h('div', null,
-            h('b', null, s.name), s.email ? h('a', { href: `mailto:${s.email}`, class: 'ad-muted', style: { marginLeft: '10px' } }, s.email) : null,
-            h('div', { class: 'ad-muted', style: { fontSize: '12px', marginTop: '4px' } },
+            h('b', null, s.name), s.email ? h('a', { href: `mailto:${s.email}`, class: 'rva-muted', style: { marginLeft: '10px' } }, s.email) : null,
+            h('div', { class: 'rva-muted', style: { fontSize: '12px', marginTop: '4px' } },
               `${s.count} photographs${over ? ` (${s.count - pf.limit} over package)` : ''} · ${new Date(s.submitted_at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}${s.versions > 1 ? ` · version ${s.versions}` : ''}`)),
-          h('span', { class: `ad-status ad-status--${s.status === 'locked' ? 'published' : 'draft'}` }, s.status === 'locked' ? 'locked' : 'open')),
-        s.note ? h('blockquote', { class: 'ad-sel__note' }, s.note) : null,
-        h('div', { class: 'ad-sel__strip' }, s.photos.map((p) => h('img', { src: p.thumb, alt: p.filename, title: p.filename, loading: 'lazy' }))),
-        h('div', { class: 'ad-sel__actions' },
-          h('button', { class: 'ad-btn ad-btn--solid ad-btn--sm', title: 'Lightroom Classic: Library → Filter → Text → Filename → Contains, then paste', onclick: () => copy(s.lightroom) }, 'Copy filenames for Lightroom'),
-          h('a', { class: 'ad-btn ad-btn--sm', href: `${BASE}/api/collections/${C.id}/selections/${s.id}/csv` }, 'CSV'),
-          h('button', { class: 'ad-btn ad-btn--sm', onclick: async () => {
+          h('span', { class: `rva-status rva-status--${s.status === 'locked' ? 'published' : 'draft'}` }, s.status === 'locked' ? 'locked' : 'open')),
+        s.note ? h('blockquote', { class: 'rva-sel__note' }, s.note) : null,
+        h('div', { class: 'rva-sel__strip' }, s.photos.map((p) => h('img', { src: p.thumb, alt: p.filename, title: p.filename, loading: 'lazy' }))),
+        h('div', { class: 'rva-sel__actions' },
+          h('button', { class: 'rva-btn rva-btn--solid rva-btn--sm', title: 'Lightroom Classic: Library → Filter → Text → Filename → Contains, then paste', onclick: () => copy(s.lightroom) }, 'Copy filenames for Lightroom'),
+          h('a', { class: 'rva-btn rva-btn--sm', href: `${BASE}/api/collections/${C.id}/selections/${s.id}/csv` }, 'CSV'),
+          h('button', { class: 'rva-btn rva-btn--sm', onclick: async () => {
             await api(`/collections/${C.id}/selections/${s.id}/status`, { method: 'POST', body: { locked: s.status !== 'locked' } });
             toast(s.status === 'locked' ? 'Unlocked: the client can change it again' : 'Locked: the client can no longer change it'); route();
           } }, s.status === 'locked' ? 'Unlock' : 'Lock'),
-          h('button', { class: 'ad-btn ad-btn--sm ad-btn--danger', onclick: async () => {
+          h('button', { class: 'rva-btn rva-btn--sm rva-btn--danger', onclick: async () => {
             if (!confirm(`Delete the selection from ${s.name}?`)) return;
             await api(`/collections/${C.id}/selections/${s.id}`, { method: 'DELETE' }); route();
           } }, 'Delete')),
-        h('details', null, h('summary', { class: 'ad-muted', style: { fontSize: '12px', cursor: 'pointer' } }, 'Filenames'),
-          h('pre', { class: 'ad-sel__files' }, s.photos.map((p) => p.filename).join('\n'))));
+        h('details', null, h('summary', { class: 'rva-muted', style: { fontSize: '12px', cursor: 'pointer' } }, 'Filenames'),
+          h('pre', { class: 'rva-sel__files' }, s.photos.map((p) => p.filename).join('\n'))));
       body.append(card);
     }
   }
@@ -872,20 +872,20 @@
   // ---------------------------------------------------- analytics
   async function analytics(body) {
     const s = await api(`/collections/${C.id}/stats`);
-    const tile = (label, value) => h('div', { class: 'ad-tile' }, h('span', { class: 'ad-label' }, label), h('b', null, String(value)));
-    body.append(h('div', { class: 'ad-tiles' },
+    const tile = (label, value) => h('div', { class: 'rva-tile' }, h('span', { class: 'rva-label' }, label), h('b', null, String(value)));
+    body.append(h('div', { class: 'rva-tiles' },
       tile('Visits', s.visits), tile('Downloads', s.downloads), tile('ZIP downloads', s.zips),
       tile('Shares', s.shares), tile('Guest visits', s.guestVisits || 0), tile('Selections', s.selections || 0), tile('Last visit', s.last ? fmtDate(s.last) : '—'),
       tile('Originals', fmtBytes(s.storage.originals)), tile('Previews', fmtBytes(s.storage.derivatives))));
     const days = s.byDay.slice().reverse();
     const max = Math.max(1, ...days.map((d) => d.n));
-    if (days.length) body.append(h('h2', { class: 'ad-h2', style: { marginBottom: '12px' } }, 'Visits per day'),
-      h('div', { class: 'ad-bars', role: 'img', 'aria-label': days.map((d) => `${d.d}: ${d.n}`).join(', ') }, days.map((d) => h('i', { style: { height: `${(d.n / max) * 100}%` }, title: `${d.d}: ${d.n}` }))),
+    if (days.length) body.append(h('h2', { class: 'rva-h2', style: { marginBottom: '12px' } }, 'Visits per day'),
+      h('div', { class: 'rva-bars', role: 'img', 'aria-label': days.map((d) => `${d.d}: ${d.n}`).join(', ') }, days.map((d) => h('i', { style: { height: `${(d.n / max) * 100}%` }, title: `${d.d}: ${d.n}` }))),
       h('div', { style: { display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: 'var(--muted)', margin: '6px 0 32px' } }, h('span', null, days[0].d), h('span', null, days[days.length - 1].d)));
-    const list = (title, items) => h('div', { style: { marginBottom: '32px' } }, h('h2', { class: 'ad-h2', style: { marginBottom: '12px' } }, title),
-      items.length ? h('div', { class: 'ad-top-list' }, items.map((i) => h('figure', null, h('img', { src: i.thumb, alt: '' }), h('figcaption', null, `${i.n} · ${i.filename || ''}`)))) : h('p', { class: 'ad-muted' }, 'Nothing yet.'));
+    const list = (title, items) => h('div', { style: { marginBottom: '32px' } }, h('h2', { class: 'rva-h2', style: { marginBottom: '12px' } }, title),
+      items.length ? h('div', { class: 'rva-top-list' }, items.map((i) => h('figure', null, h('img', { src: i.thumb, alt: '' }), h('figcaption', null, `${i.n} · ${i.filename || ''}`)))) : h('p', { class: 'rva-muted' }, 'Nothing yet.'));
     body.append(list('Most downloaded', s.topDownloads), list('Most favourited', s.topFavourites),
-      h('p', { class: 'ad-muted', style: { fontSize: '12px', maxWidth: '640px' } }, 'Counted with an anonymous random cookie per browser. No IP addresses, user agents or third-party trackers are stored.'));
+      h('p', { class: 'rva-muted', style: { fontSize: '12px', maxWidth: '640px' } }, 'Counted with an anonymous random cookie per browser. No IP addresses, user agents or third-party trackers are stored.'));
   }
 
   route().catch((e) => { app.textContent = e.message; });
