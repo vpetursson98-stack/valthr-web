@@ -270,6 +270,15 @@
           h('button', { class: 'rva-btn rva-btn--sm', onclick: () => sortBy('time') }, 'Sort by time taken'),
           h('button', { class: 'rva-btn rva-btn--sm', onclick: () => sortBy('name') }, 'Sort by filename'),
           h('button', { class: 'rva-btn rva-btn--sm', onclick: () => { PHOTOS.forEach((p) => sel.add(p.id)); renderGrid(); renderTools(); } }, 'Select all'));
+        const aiOk = META.ai && META.ai.enabled && META.ai.templates.includes(C.template) && (C.settings.categories || []).length >= 2;
+        const uncategorized = PHOTOS.filter((p) => p.status === 'ready' && !p.category).length;
+        if (aiOk && uncategorized) {
+          tools.append(h('button', { class: 'rva-btn rva-btn--sm', title: `Sends a small preview of each photo without a category to ${META.ai.model} and sets the suggested category. Categories you set yourself are never changed.`, onclick: async () => {
+            const r = await api(`/collections/${C.id}/ai-categories`, { method: 'POST', body: {} });
+            toast(`AI is sorting ${r.queued} photos…`);
+            aiPolls = 60; refresh();
+          } }, `✦ Suggest categories (${uncategorized})`));
+        }
       }
     }
     async function sortBy(kind) {
@@ -288,7 +297,10 @@
           C.design.cover === p.id ? h('span', { class: 'rva-badge' }, 'Cover') : null,
           revealSet.has(p.id) ? h('span', { class: 'rva-badge rva-badge--reveal' }, 'Reveal') : null,
           p.hidden ? h('span', { class: 'rva-badge rva-badge--hidden', title: 'Hidden from guests' }, 'Hidden') : null,
-          h('div', { class: 'rva-ph__meta' }, h('span', null, p.filename), h('span', null, p.category || '')));
+          h('div', { class: 'rva-ph__meta' }, h('span', null, p.filename),
+            p.category && p.category_source === 'ai'
+              ? h('span', { class: 'rva-ai', title: 'Suggested by AI. Select the photo and set a category to change it.' }, `✦ ${p.category}`)
+              : h('span', null, p.category || '')));
         el.addEventListener('click', (e) => {
           const ids = PHOTOS.map((x) => x.id);
           if (e.shiftKey && lastClicked) {
@@ -316,6 +328,7 @@
         grid.append(el);
       }
     }
+    let aiPolls = 0;
     async function refresh() {
       const d = await api(`/collections/${C.id}/photos`);
       // keep local order for items we already have
@@ -323,7 +336,8 @@
       C.design = d.design;
       [...sel].forEach((id) => { if (!PHOTOS.find((p) => p.id === id)) sel.delete(id); });
       renderGrid(); renderTools();
-      const busy = PHOTOS.some((p) => ['queued', 'processing', 'uploading'].includes(p.status)) || uploader.active || uploader.queue.length;
+      if (aiPolls > 0) aiPolls = PHOTOS.some((p) => p.status === 'ready' && !p.category) ? aiPolls - 1 : 0;
+      const busy = PHOTOS.some((p) => ['queued', 'processing', 'uploading'].includes(p.status)) || uploader.active || uploader.queue.length || aiPolls > 0;
       stopPolling();
       if (busy && document.body.contains(grid)) pollTimer = setTimeout(refresh, 2500);
     }

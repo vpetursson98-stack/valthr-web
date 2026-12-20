@@ -114,6 +114,7 @@ button{background:none;border:0;cursor:pointer}
 .rva-ph.is-target{box-shadow:inset 3px 0 0 var(--ink)}
 .rva-ph__meta{position:absolute;left:0;right:0;bottom:0;padding:4px 6px;font-size:10px;background:linear-gradient(transparent,rgba(0,0,0,.8));display:flex;justify-content:space-between;gap:6px;color:#ccc}
 .rva-ph__meta span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rva-ph__meta .rva-ai{color:#e9d8a6}
 .rva-ph__state{position:absolute;inset:0;display:grid;place-items:center;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
 .rva-ph__state--failed{color:var(--err)}
 .rva-badge{position:absolute;top:6px;right:6px;font-size:9px;letter-spacing:.14em;text-transform:uppercase;background:var(--ink);color:var(--bg);padding:3px 6px;font-weight:700}

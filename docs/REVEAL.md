@@ -26,6 +26,7 @@ Open `http://localhost:8080/admin/reveal`. The seed script prints client links. 
 | `REVEAL_DATA_DIR` | yes in production | Where the SQLite database (and local files) live. Point it at a Railway volume, e.g. `/data`. |
 | `PUBLIC_URL` | no | Defaults to `https://valthr.com`. Used in emails, QR codes and links. |
 | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` | recommended | Cloudflare R2. Setting `R2_BUCKET` switches storage to R2. `R2_JURISDICTION` defaults to `eu` (EU endpoint); set `default` only for a non-EU bucket. `R2_ENDPOINT` overrides the endpoint for any S3-compatible store. |
+| `ANTHROPIC_API_KEY` | optional | Turns on AI category suggestions. `REVEAL_AI_MODEL` (default `claude-opus-5-5`; `claude-haiku-5-5` is far cheaper), `REVEAL_AI_TEMPLATES` (default `sport,event`), `REVEAL_AI=off` to stop. Family, portrait and love collections are never sent. |
 | `RESEND_API_KEY` | for email | Without it, emails are logged on the server instead of sent. |
 | `REVEAL_EMAIL_FROM` | no | Defaults to `VALTHR <hello@valthr.com>`. The domain must be verified in Resend. |
 | `REVEAL_WORKER` | no | `off` disables the in-process image worker (see below). |
@@ -192,3 +193,7 @@ replaced with a copy without location:
 If a position is still readable afterwards the job fails and the photo is
 marked failed, so it is never shown or downloaded. Photos uploaded before this
 existed are checked once at startup (`photos.gps_checked`).
+
+## AI category suggestions
+
+With `ANTHROPIC_API_KEY` set, every processed photo in a sport or event collection that has no category gets an `aicategory` job: a 512 px JPEG preview and the collection's categories go to Claude, which answers with one category (structured output, effort `low`). The answer is stored with `category_source = 'ai'` and shown in admin as `✦ Category`. Setting a category by hand marks it `manual`, and AI never overwrites a category. Admin's Photos tab has a **✦ Suggest categories** button for photos uploaded before AI was on. A collection can opt out with `settings.ai = false`. Bad keys and other 4xx errors are logged once per photo and not retried.
