@@ -110,7 +110,28 @@
         h('span', { class: 'rva-muted' }, fmtBytes(c.bytes))));
     }
     wrap.append(l);
+    wrap.append(backupLine());
     title.focus();
+  }
+
+  // Database backup status, with a button to take one now.
+  function backupLine() {
+    const b = META.backup || {};
+    const ago = (t) => { const hrs = Math.floor((Date.now() - t) / 3600000); return hrs < 1 ? 'less than an hour ago' : hrs < 48 ? `${hrs} h ago` : `${Math.floor(hrs / 24)} days ago`; };
+    const stale = !b.last || Date.now() - b.last.at > 2 * 86400000;
+    const text = !b.enabled ? 'Database backups are off (REVEAL_BACKUP=off).'
+      : b.last ? `Last database backup ${ago(b.last.at)} · ${b.last.collections} collections · ${fmtBytes(b.last.bytes)}`
+      : 'No database backup yet.';
+    const msg = h('span', { class: stale && b.enabled ? 'rva-warn' : 'rva-muted' }, text + (b.storage === 'local' ? ' (stored on the same disk — use R2 in production)' : ''));
+    const btn = h('button', { class: 'rva-btn rva-btn--sm', onclick: async () => {
+      btn.disabled = true; btn.textContent = 'Backing up…';
+      try {
+        const r = await api('/backup', { method: 'POST', body: {} });
+        META.backup.last = { at: Date.now(), key: r.key, bytes: r.bytes, collections: r.collections };
+        toast('Backup saved'); btn.closest('.rva-backup').replaceWith(backupLine());
+      } catch (e) { toast(e.message || 'Backup failed'); btn.disabled = false; btn.textContent = 'Back up now'; }
+    } }, 'Back up now');
+    return h('div', { class: 'rva-backup' }, msg, b.enabled ? btn : null);
   }
 
   // ==================================================== COLLECTION

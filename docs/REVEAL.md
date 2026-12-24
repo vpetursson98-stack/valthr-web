@@ -197,3 +197,26 @@ existed are checked once at startup (`photos.gps_checked`).
 ## AI category suggestions
 
 With `ANTHROPIC_API_KEY` set, every processed photo in a sport or event collection that has no category gets an `aicategory` job: a 512 px JPEG preview and the collection's categories go to Claude, which answers with one category (structured output, effort `low`). The answer is stored with `category_source = 'ai'` and shown in admin as `✦ Category`. Setting a category by hand marks it `manual`, and AI never overwrites a category. Admin's Photos tab has a **✦ Suggest categories** button for photos uploaded before AI was on. A collection can opt out with `settings.ai = false`. Bad keys and other 4xx errors are logged once per photo and not retried.
+
+## Database backups and restore
+
+The SQLite database (`$REVEAL_DATA_DIR/reveal.sqlite`) holds every collection, link, PIN hash and client selection. Photos are in storage already; the database is only on the server's volume, so REVEAL backs it up itself.
+
+- **When:** checked hourly; a backup runs when the last one is older than `REVEAL_BACKUP_HOURS` (default 24). Admin's collection list shows the last backup and has a **Back up now** button.
+- **How:** `VACUUM INTO` a temporary file (consistent while the app runs), `PRAGMA integrity_check`, gzip, upload to storage as `backups/db/reveal-<UTC time>.sqlite.gz`, then verify the uploaded size. The newest `REVEAL_BACKUP_KEEP` (default 30) are kept.
+- **Where:** the same storage as the photos. With R2 that is the private EU bucket. With local storage it is the same disk, which protects against nothing; use R2 in production.
+- **Not included:** `secret.key`. Set `REVEAL_SECRET` in Railway and keep a copy in your password manager. Without the same secret a restored database still works, but everyone is signed out and the readable copies of PINs in admin are lost (the PINs themselves keep working).
+- **Off switch:** `REVEAL_BACKUP=off`.
+
+### Restore
+
+List and inspect backups from your own machine with the server's R2 variables (`railway run` supplies them):
+
+```bash
+railway run node scripts/reveal-restore.js --list
+railway run node scripts/reveal-restore.js --download latest --out check.sqlite
+```
+
+To restore on Railway: set `REVEAL_RESTORE_FROM=backups/db/reveal-…sqlite.gz` (an exact key from `--list`) and redeploy. Before the database opens, the server downloads it, checks it, keeps the current database as `reveal.sqlite.pre-restore-<time>` and swaps the backup in. A marker file stops it from restoring again on later restarts; remove the variable afterwards. If the download or check fails the server refuses to start and says why; the current database is untouched until the swap.
+
+Locally (server stopped): `node scripts/reveal-restore.js --apply <key>`.
