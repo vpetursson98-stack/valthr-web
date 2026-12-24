@@ -220,3 +220,11 @@ railway run node scripts/reveal-restore.js --download latest --out check.sqlite
 To restore on Railway: set `REVEAL_RESTORE_FROM=backups/db/reveal-…sqlite.gz` (an exact key from `--list`) and redeploy. Before the database opens, the server downloads it, checks it, keeps the current database as `reveal.sqlite.pre-restore-<time>` and swaps the backup in. A marker file stops it from restoring again on later restarts; remove the variable afterwards. If the download or check fails the server refuses to start and says why; the current database is untouched until the swap.
 
 Locally (server stopped): `node scripts/reveal-restore.js --apply <key>`.
+
+## Security notes (review, December 2026)
+
+- **Signed tokens are bound to a purpose** (`admin`, `col`, `stage`, `dl`, `portal`, `store`) and must expire. Before this, tokens with the same fields were interchangeable: the pre-PIN stage cookie worked as a collection session (PIN bypass), a session worked as the download-PIN cookie, and the download cookie worked as a host session. Deploying this signs every visitor and admin out once.
+- **Admin sessions** carry a fingerprint of `ADMIN_USER`/`ADMIN_PASS`; changing the password signs every admin session out.
+- **Crash safety:** Express 4 does not catch async errors. All REVEAL routers are wrapped (`lib/reveal/safety.js`) and answer 500 instead of letting one request stop the process. Cookie parsing tolerates malformed `%`-escapes (one such request used to stop the server).
+- **PIN guessing:** besides the per-IP limit, each collection allows 30 wrong PINs (and 30 wrong download PINs) per hour across all IPs.
+- **Watermark:** a diagonal, semi-transparent VALTHR pattern over the whole photo (`lib/reveal/watermark.js`). Social Studio crops of a watermarked collection are watermarked too; previously they came clean from the original at up to 12 MP. Downloads stay as permitted: turn downloads off if clients must not get clean files.
