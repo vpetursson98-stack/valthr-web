@@ -198,6 +198,19 @@ existed are checked once at startup (`photos.gps_checked`).
 
 With `ANTHROPIC_API_KEY` set, every processed photo in a sport or event collection that has no category gets an `aicategory` job: a 512 px JPEG preview and the collection's categories go to Claude, which answers with one category (structured output, effort `low`). The answer is stored with `category_source = 'ai'` and shown in admin as `✦ Category`. Setting a category by hand marks it `manual`, and AI never overwrites a category. Admin's Photos tab has a **✦ Suggest categories** button for photos uploaded before AI was on. A collection can opt out with `settings.ai = false`. Bad keys and other 4xx errors are logged once per photo and not retried.
 
+## Selling photographs (for-sale collections)
+
+Two kinds of collection, chosen per collection under **Permissions → For sale**:
+
+- **Paid shoot (sale off, the default).** The client has paid. Previews are clean (unless "Watermark all previews" is ticked) and downloads follow the permission settings.
+- **For sale (sale on).** Every preview, thumbnail and Studio render gets the diagonal VALTHR watermark, and downloads, ZIP, formats and Social Studio switch off, whatever the other permissions say (`collections.permsFor`). Proofing is off. Visitors mark photos with ♥ and press **Kaupa** (or **Allar** for the package price). They give a name, plus an email or phone number, and get a reference code (`V-123456`), the amount and the payment instructions written under "How to pay". Payment happens outside the site (bank transfer, Aur). No card details pass through REVEAL.
+
+Pricing: `price` per photo; optional `allPrice`. A request whose per-photo total reaches `allPrice`, or that includes every photo, becomes "all photos at allPrice".
+
+When the money arrives, open **Orders** in the collection header and press **Mark paid**. The buyer's page `/reveal/order/<token>` then shows the clean photos with full-quality and web-size downloads and a ZIP. The same visitor also sees a "Mínar myndir" button in the collection. Send the link with **Copy buyer link** (SMS, Messenger), or **Email link** when Resend is set up. With Resend set up, marking paid emails the buyer automatically, a new request emails the photographer (`REVEAL_NOTIFY_EMAIL` or the contact address), and the buyer gets a receipt with the payment details. **Undo paid** takes access away again. Orders are deleted with their collection.
+
+The order token is the only key to the buyer page, like a collection link. The page works only while the collection exists. Cancelled or unpaid orders never serve clean files. Requests are rate-limited to 10 per hour per address. Turning sale on queues a watermark job for the collection. Watermarks carry a version (`WM_VERSION` in `lib/reveal/watermark.js`), and raising it makes the server redraw every watermarked collection at startup.
+
 ## Database backups and restore
 
 The SQLite database (`$REVEAL_DATA_DIR/reveal.sqlite`) holds every collection, link, PIN hash and client selection. Photos are in storage already; the database is only on the server's volume, so REVEAL backs it up itself.

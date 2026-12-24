@@ -111,6 +111,7 @@
     document.querySelectorAll(`.rv-tile[data-id="${id}"]`).forEach((t) => t.classList.toggle('is-fav', on));
     updateFavChip();
     renderProofBar();
+    renderSaleBar();
   }
   function visible() {
     let list = B.photos.slice();
@@ -804,6 +805,99 @@ const wantIntro = B.intro && B.photos.length > 0 && (params.has('replay') || (!r
     });
   }
 
+  // ------------------------------------------------------------------- sale
+  // For-sale collections: ♥ marks photos to buy. The request goes to the
+  // photographer, who confirms payment; paid requests link to the clean files.
+  let saleBar;
+  const kr = (n) => I18N.money(L, n);
+  function saleQuote(n) {
+    const S = B.sale;
+    if (S.allPrice && (n >= S.count || (S.price && S.price * n >= S.allPrice))) return { all: true, total: S.allPrice };
+    return { all: false, total: S.price ? S.price * n : null };
+  }
+  function renderSaleBar() {
+    const S = B.sale;
+    if (!S) return;
+    const n = proofCount();
+    if (!saleBar) {
+      saleBar = h('div', { class: 'rv-proof rv-sale', role: 'region', 'aria-label': t('sale.title') });
+      document.body.append(saleBar);
+      document.body.classList.add('has-proof');
+      const heroEl = document.querySelector('.rv-hero');
+      if (heroEl && 'IntersectionObserver' in window) {
+        new IntersectionObserver(([en]) => saleBar.classList.toggle('is-away', en.intersectionRatio > 0.6), { threshold: [0, 0.6, 1] }).observe(heroEl);
+      }
+    }
+    saleBar.innerHTML = '';
+    const paid = S.mine.find((o) => o.status === 'paid');
+    const pending = S.mine.find((o) => o.status === 'requested');
+    const q = saleQuote(n);
+    const line = n
+      ? `♥ ${t('sale.count', n)}${q.total ? ` · ${kr(q.total)}` : ''}`
+      : t('sale.title');
+    const sub = paid ? t('sale.paidNote')
+      : pending ? t('sale.pending', pending.code)
+      : n && q.all && n < S.count ? t('sale.allDeal', S.count)
+      : S.price ? t('sale.hint', kr(S.price)) : t('sale.hintNoPrice');
+    const info = h('div', { class: 'rv-proof__info' }, h('span', { class: 'rv-proof__n' }, line), h('small', null, sub));
+    if (pending && !paid) { info.style.cursor = 'pointer'; info.addEventListener('click', () => paymentSheet(pending, S.payment)); }
+    saleBar.append(info);
+    if (paid) saleBar.append(h('a', { class: 'rv-btn', href: paid.url }, t('sale.openPhotos')));
+    if (S.allPrice && !n) saleBar.append(h('button', { class: 'rv-btn', type: 'button', onclick: () => orderSheet(true) }, t('sale.buyAll', kr(S.allPrice))));
+    saleBar.append(h('button', { class: 'rv-btn rv-btn--solid', type: 'button', disabled: !n, onclick: () => orderSheet(false) }, t('sale.buy')));
+  }
+  function orderSheet(all) {
+    const S = B.sale;
+    const ids = all ? [] : [...state.favs].filter((id) => byId.has(id));
+    const n = all ? S.count : ids.length;
+    if (!n) return toast(t('sale.empty'));
+    const q = all ? { all: true, total: S.allPrice } : saleQuote(n);
+    const count = q.all ? S.count : n;
+    sheet(`${t('sale.title')} · ${t('sale.count', count)}${q.total ? ` · ${kr(q.total)}` : ''}`, (s, closeSheet) => {
+      const name = h('input', { class: 'rv-input', name: 'name', required: true, maxlength: '120', autocomplete: 'name' });
+      const mail = h('input', { class: 'rv-input', name: 'email', type: 'email', maxlength: '200', autocomplete: 'email' });
+      const phone = h('input', { class: 'rv-input', name: 'phone', type: 'tel', maxlength: '30', autocomplete: 'tel' });
+      const note = h('textarea', { class: 'rv-input', name: 'note', rows: '2', maxlength: '1000', placeholder: t('sale.notePlaceholder') });
+      const err = h('p', { class: 'rv-form__err', role: 'alert' });
+      const field = (label, el) => h('label', { class: 'rv-field' }, h('span', null, label), el);
+      const btn = h('button', { class: 'rv-btn rv-btn--solid', type: 'submit' }, t('sale.send'));
+      const form = h('form', { class: 'rv-form' },
+        h('p', { class: 'rv-form__text' }, t('sale.intro')),
+        q.all && !all ? h('p', { class: 'rv-form__text' }, t('sale.allDeal', S.count)) : null,
+        S.note ? h('p', { class: 'rv-form__text' }, S.note) : null,
+        field(t('proof.name'), name), field(t('sale.email'), mail), field(t('sale.phone'), phone), field(t('proof.note'), note), err, btn);
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        err.textContent = '';
+        if (!mail.value.trim() && !phone.value.trim()) { err.textContent = t('sale.contactNeeded'); return; }
+        btn.disabled = true;
+        const r = await post('/order', { name: name.value, email: mail.value, phone: phone.value, note: note.value, photoIds: ids, all }).catch(() => null);
+        btn.disabled = false;
+        if (r && r.ok) {
+          const d = await r.json();
+          S.mine.unshift(d.order);
+          closeSheet();
+          renderSaleBar();
+          paymentSheet(d.order, d.payment);
+          return;
+        }
+        const code = r ? (await r.json().catch(() => ({}))).error : '';
+        err.textContent = r && r.status === 429 ? t('tooMany') : code === 'contact' ? t('sale.contactNeeded') : code === 'email' ? t('sale.badEmail') : code === 'empty' ? t('sale.empty') : t('studio.failed');
+      });
+      s.append(form);
+    });
+  }
+  function paymentSheet(order, payment) {
+    sheet(t('sale.sentTitle'), (s) => {
+      s.append(h('div', { class: 'rv-form' },
+        h('p', { class: 'rv-form__text' }, t('sale.sent')),
+        h('p', { class: 'rv-pay__ref' }, h('small', null, t('sale.ref')), h('b', null, order.code)),
+        order.total ? h('p', { class: 'rv-pay__ref' }, h('small', null, t('sale.total')), h('b', null, kr(order.total))) : null,
+        payment ? h('div', { class: 'rv-pay' }, h('small', null, t('sale.howToPay')), h('pre', null, payment)) : null,
+        h('p', { class: 'rv-form__text' }, t('sale.after', order.code))));
+    });
+  }
+
   // ----------------------------------------------------------------- cinema
   function openCinema(list, index) {
     if (!list.length) return;
@@ -908,6 +1002,7 @@ const wantIntro = B.intro && B.photos.length > 0 && (params.has('replay') || (!r
       renderCollection();
     }
     renderProofBar();
+    renderSaleBar();
     if (B.preview) toast(t('preview'));
   })();
 })();

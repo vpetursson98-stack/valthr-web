@@ -155,6 +155,8 @@
       h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
         h('a', { class: 'rva-btn', href: `${C.previewUrl}?replay=1`, target: '_blank' }, 'Open as client ↗'),
         C.settings.proofing.enabled ? link(`/c/${id}/selections`, { class: 'rva-btn' }, 'Selections') : null,
+        C.settings.sale.enabled || (C.orders && (C.orders.requested || C.orders.paid))
+          ? link(`/c/${id}/orders`, { class: `rva-btn${C.orders && C.orders.requested ? ' rva-btn--solid' : ''}` }, `Orders${C.orders && C.orders.requested ? ` · ${C.orders.requested} new` : ''}`) : null,
         link(`/c/${id}/analytics`, { class: 'rva-btn' }, 'Analytics'))));
     const done = {
       details: !!(C.client_name || C.event_date), photos: PHOTOS.length > 0, design: true,
@@ -164,7 +166,7 @@
       link(`/c/${id}/${k}`, { 'aria-current': step === k ? 'page' : null, class: done[k] ? 'is-done' : '' }, h('b', null, String(i + 1)), label))));
     const body = h('section');
     wrap.append(body);
-    const views = { details, photos, design, highlights, permissions, preview, publish, deliver, analytics, selections };
+    const views = { details, photos, design, highlights, permissions, preview, publish, deliver, analytics, selections, orders };
     await (views[step] || photos)(body);
   }
 
@@ -687,6 +689,11 @@
           },
         },
       };
+      patch.settings.sale = {
+        enabled: fd.get('saleEnabled') === 'on', price: fd.get('salePrice'), allPrice: fd.get('saleAllPrice'),
+        payment: String(fd.get('salePayment') || '').trim(), note: String(fd.get('saleNote') || '').trim(),
+      };
+      if (patch.settings.sale.enabled && !patch.settings.sale.payment) return toast('Write how buyers pay (bank account or Aur) before turning sales on', true);
       const gp = s.guestPermissions;
       patch.settings.guest = { enabled: fd.get('guestEnabled') === 'on' };
       patch.settings.guestPermissions = {
@@ -725,6 +732,14 @@
       field('PIN', h('input', { name: 'pin', placeholder: C.has_pin ? `Current: ${C.pin || 'set'} — type to change` : '4–8 digits', inputmode: 'numeric', maxlength: '12', autocomplete: 'off' }), { cls: 'rva-field--4' }),
       field('Allowed emails', h('input', { name: 'allowedEmails', value: (pv.allowedEmails || []).join(', ') }), { cls: 'rva-field--8', hint: 'For email access. The client email is always allowed.' }),
       h('div', { class: 'rva-field rva-field--full' }, h('label', null, 'Previews'), cb('watermark', 'on', 'Watermark all previews (originals stay clean)', pv.watermark)),
+      h('div', { class: 'rva-section rva-label' }, 'For sale'),
+      h('div', { class: 'rva-field rva-field--full' },
+        cb('saleEnabled', 'on', 'Sell the photographs in this collection', s.sale.enabled),
+        h('small', null, 'Every preview gets the watermark, downloads and Social Studio switch off, and visitors mark photos with ♥ and send a purchase request with a payment reference. When the money arrives, mark the order paid under Orders: the buyer gets a page with the clean files. Leave this off for clients who have paid for the shoot.')),
+      field('Price per photo (kr)', h('input', { name: 'salePrice', type: 'number', min: '0', step: '100', value: s.sale.price || '', placeholder: 'e.g. 1500' }), { cls: 'rva-field--4' }),
+      field('All photos (kr)', h('input', { name: 'saleAllPrice', type: 'number', min: '0', step: '100', value: s.sale.allPrice || '', placeholder: 'Optional, e.g. 6000' }), { cls: 'rva-field--4', hint: 'Optional package price. Anyone whose selection reaches it gets every photo.' }),
+      field('How to pay', h('textarea', { name: 'salePayment', rows: '3', maxlength: '1000', placeholder: 'e.g.\nMillifærsla: 0123-26-012345, kt. 010101-0000\neða Aur í 823-7412' }, s.sale.payment || ''), { cls: 'rva-field--full', hint: 'Shown to the buyer with their reference number. Write it in their language.' }),
+      field('Note for buyers', h('input', { name: 'saleNote', maxlength: '300', value: s.sale.note || '', placeholder: 'Optional, e.g. Myndirnar eru til einkanota.' }), { cls: 'rva-field--full' }),
       field('Download PIN', h('input', { name: 'downloadPin', placeholder: C.has_download_pin ? `Current: ${C.download_pin || 'set'} — type to change` : 'None', inputmode: 'numeric', maxlength: '12', autocomplete: 'off' }), { cls: 'rva-field--4', hint: 'Viewing stays open; downloading asks for this PIN once per browser. Use it to hold back files until the invoice is paid.' }),
       C.has_download_pin ? h('div', { class: 'rva-field rva-field--4' }, h('label', null, '\u00a0'), cb('downloadPinClear', 'on', 'Remove download PIN', false)) : null,
       h('div', { class: 'rva-section rva-label' }, 'Downloads'),
@@ -865,6 +880,61 @@
           h('div', { class: 'rva-linkbox' }, h('input', { class: 'rva-input', readonly: true, value: C.guestLink }), h('button', { class: 'rva-btn', onclick: () => copy(C.guestLink) }, 'Copy')),
           C.guest_pin ? h('p', { style: { marginTop: '12px' } }, 'Guest PIN: ', h('b', null, C.guest_pin)) : null,
           h('p', { class: 'rva-muted', style: { marginTop: '8px', fontSize: '12px' } }, 'The delivery email includes this link so the client can pass it on.')) : null)));
+  }
+
+  // ------------------------------------------------------- orders
+  async function orders(body) {
+    const list = await api(`/collections/${C.id}/orders`);
+    const sl = C.settings.sale;
+    const kr = (n) => n ? `${String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.')} kr` : '—';
+    const paidTotal = list.filter((o) => o.status === 'paid').reduce((s, o) => s + (o.total || 0), 0);
+    body.append(h('div', { class: 'rva-head' },
+      h('div', null, h('h2', { class: 'rva-h2' }, 'Orders'),
+        h('p', { class: 'rva-muted' }, sl.enabled ? `For sale · ${sl.price ? `${kr(sl.price)} per photo` : 'no price set'}${sl.allPrice ? ` · all for ${kr(sl.allPrice)}` : ''} · paid so far ${kr(paidTotal)}` : 'Sales are off. Turn them on in Permissions.')),
+      link(`/c/${C.id}/permissions`, { class: 'rva-btn' }, 'Sale settings')));
+    if (!list.length) { body.append(h('p', { class: 'rva-muted' }, 'No purchase requests yet. They appear here when a visitor presses "Senda beiðni".')); return; }
+    const setStatus = async (o, status, msg) => {
+      const r = await api(`/collections/${C.id}/orders/${o.id}/status`, { method: 'POST', body: { status } });
+      toast(r.emailed ? `${msg} · link emailed to ${o.email}` : msg); route();
+    };
+    for (const o of list) {
+      const label = { requested: 'waiting for payment', paid: 'paid', cancelled: 'cancelled' }[o.status];
+      const card = h('article', { class: 'rva-sel' },
+        h('div', { class: 'rva-sel__head' },
+          h('div', null,
+            h('b', null, `${o.code} · ${o.name}`),
+            h('div', { class: 'rva-muted', style: { fontSize: '12px', marginTop: '4px' } },
+              [o.email, o.phone].filter(Boolean).join(' · ') || 'no contact'),
+            h('div', { class: 'rva-muted', style: { fontSize: '12px', marginTop: '4px' } },
+              `${o.count} photographs · ${kr(o.total)} · ${new Date(o.created_at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}${o.paid_at ? ` · paid ${new Date(o.paid_at).toLocaleDateString('en-GB')}` : ''}`)),
+          h('span', { class: `rva-status rva-status--${o.status === 'paid' ? 'published' : o.status === 'cancelled' ? 'archived' : 'draft'}` }, label)),
+        o.note ? h('blockquote', { class: 'rva-sel__note' }, o.note) : null,
+        h('div', { class: 'rva-sel__strip' }, o.photos.map((p) => h('img', { src: p.thumb, alt: p.filename, title: p.filename, loading: 'lazy' }))),
+        h('div', { class: 'rva-sel__actions' },
+          o.status === 'requested' ? h('button', { class: 'rva-btn rva-btn--solid rva-btn--sm', onclick: () => {
+            if (!confirm(`Mark ${o.code} as paid (${kr(o.total)})? ${o.name} gets access to ${o.count} clean photographs.`)) return;
+            setStatus(o, 'paid', `${o.code} marked paid`);
+          } }, 'Mark paid') : null,
+          o.status === 'paid' ? h('button', { class: 'rva-btn rva-btn--solid rva-btn--sm', title: 'Send this to the buyer by SMS, Messenger or email', onclick: () => copy(o.link) }, 'Copy buyer link') : null,
+          o.status === 'paid' && o.email && META.email ? h('button', { class: 'rva-btn rva-btn--sm', onclick: async () => {
+            await api(`/collections/${C.id}/orders/${o.id}/email`, { method: 'POST', body: {} }); toast(`Link emailed to ${o.email}`);
+          } }, 'Email link') : null,
+          o.status === 'paid' ? h('button', { class: 'rva-btn rva-btn--sm', onclick: () => {
+            if (!confirm(`Undo payment for ${o.code}? The buyer loses access to the clean photographs.`)) return;
+            setStatus(o, 'requested', `${o.code} back to waiting`);
+          } }, 'Undo paid') : null,
+          o.status === 'requested' ? h('button', { class: 'rva-btn rva-btn--sm', onclick: () => {
+            if (!confirm(`Cancel ${o.code}?`)) return;
+            setStatus(o, 'cancelled', `${o.code} cancelled`);
+          } }, 'Cancel') : null,
+          o.status === 'cancelled' ? h('button', { class: 'rva-btn rva-btn--sm', onclick: () => setStatus(o, 'requested', `${o.code} reopened`) }, 'Reopen') : null,
+          h('button', { class: 'rva-btn rva-btn--sm', title: 'Lightroom Classic: Library → Filter → Text → Filename → Contains, then paste', onclick: () => copy(o.lightroom) }, 'Filenames for Lightroom'),
+          o.status !== 'paid' ? h('button', { class: 'rva-btn rva-btn--sm rva-btn--danger', onclick: async () => {
+            if (!confirm(`Delete ${o.code} from ${o.name}?`)) return;
+            await api(`/collections/${C.id}/orders/${o.id}`, { method: 'DELETE' }); route();
+          } }, 'Delete') : null));
+      body.append(card);
+    }
   }
 
   // --------------------------------------------------- selections
