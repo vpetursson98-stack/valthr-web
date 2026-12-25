@@ -1,6 +1,6 @@
 /* VALTHR REVEAL — admin. Same type system as the site; built for speed of use. */
-@font-face{font-family:'Bebas Neue';font-display:swap;src:url('/assets/fonts/bebas-neue-v16-latin-400.woff2') format('woff2')}
-@font-face{font-family:'Inter';font-weight:400 700;font-display:swap;src:url('/assets/fonts/inter-v20-latin-variable.woff2') format('woff2')}
+@font-face{font-family:'Bebas Neue';font-display:swap;src:url('fonts/bebas-neue-v16-latin-400.woff2') format('woff2')}
+@font-face{font-family:'Inter';font-weight:400 700;font-display:swap;src:url('fonts/inter-v20-latin-variable.woff2') format('woff2')}
 :root{--bg:#0a0a0a;--bg2:#111;--bg3:#181818;--ink:#f5f5f5;--muted:#8a8a8a;--line:#262626;--ok:#8fd19e;--warn:#e0b252;--err:#e05252;--display:'Bebas Neue',sans-serif;--text:'Inter',-apple-system,sans-serif}
 *{box-sizing:border-box;margin:0;padding:0}
 body.rva{background:var(--bg);color:var(--ink);font-family:var(--text);font-size:14px;-webkit-font-smoothing:antialiased}

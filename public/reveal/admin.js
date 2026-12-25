@@ -50,7 +50,7 @@
 
   function topbar() {
     return h('header', { class: 'rva-top' },
-      link('/', null, h('img', { src: '/assets/logo.jpg', alt: 'VALTHR' })),
+      link('/', null, h('img', { src: `${document.documentElement.dataset.base || '/myndir'}/static/logo-grunge-white.png`, alt: 'VALTHR' })),
       h('span', { class: 'rva-eyebrow' }, 'REVEAL'),
       h('span', { class: 'sp' }),
       h('a', { class: 'rva-btn rva-btn--sm', href: '/', target: '_blank' }, 'valthr.com'),
@@ -208,7 +208,7 @@
     field('Collection title', inp('title', { required: true }), { cls: 'rva-field--full', hint: 'Shown large in the reveal. For Game Day the team names come from Design.' }),
     field('Collection label', inp('subtitle', { placeholder: 'THE GAME DAY COLLECTION' }), { hint: 'Leave empty to use the template default.' }),
     field('Client language', h('select', { name: 'lang' }, h('option', { value: 'is' }, 'Íslenska'), h('option', { value: 'en' }, 'English')), { hint: 'Collection, gate page, email and card. Visitors can switch with the IS/EN button.' }),
-    field('Link name', inp('slug'), { hint: `valthr.com/reveal/${C.slug}/… — the secret part after it is added automatically.` }),
+    field('Link name', inp('slug'), { hint: `valthr.com/myndir/${C.slug}/… — the secret part after it is added automatically.` }),
     h('div', { class: 'rva-section rva-label' }, 'Client'),
     field('Client name', inp('client_name'), { cls: 'rva-field--4' }),
     field('Client email', inp('client_email', { type: 'email' }), { cls: 'rva-field--4' }),
@@ -728,7 +728,7 @@
         radio('access', 'pin', 'Private link + PIN', 'Good for printed QR cards and youth teams.', pv.access),
         radio('access', 'email', 'Private link + email code', 'Only the client email and the addresses below. A one-time code is emailed.', pv.access),
         C.template === 'family' ? h('small', null, 'Family collections cannot be public. Children\u2019s photographs stay behind a private link.')
-          : radio('access', 'public', 'Public', 'Anyone who knows valthr.com/reveal/' + C.slug + '. Still not indexed by search engines.', pv.access)),
+          : radio('access', 'public', 'Public', 'Anyone who knows valthr.com/myndir/' + C.slug + '. Still not indexed by search engines.', pv.access)),
       field('PIN', h('input', { name: 'pin', placeholder: C.has_pin ? `Current: ${C.pin || 'set'} — type to change` : '4–8 digits', inputmode: 'numeric', maxlength: '12', autocomplete: 'off' }), { cls: 'rva-field--4' }),
       field('Allowed emails', h('input', { name: 'allowedEmails', value: (pv.allowedEmails || []).join(', ') }), { cls: 'rva-field--8', hint: 'For email access. The client email is always allowed.' }),
       h('div', { class: 'rva-field rva-field--full' }, h('label', null, 'Previews'), cb('watermark', 'on', 'Watermark all previews (originals stay clean)', pv.watermark)),

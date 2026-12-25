@@ -11,7 +11,7 @@
   const R = () => window.Reveal;
   const T = (k, ...a) => (window.Reveal && window.Reveal.t ? window.Reveal.t(k, ...a) : k);
   const CAT = () => window.RevealCatalog;
-  const LOGO = '/reveal-static/logo-mark.png';
+  const LOGO = `${document.documentElement.dataset.base || '/myndir'}/static/logo-mark.png`;
 
   const imageCache = new Map();
   function loadImage(src) {

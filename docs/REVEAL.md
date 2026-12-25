@@ -2,7 +2,7 @@
 
 Private photo delivery for valthr.com. Clients open `valthr.com/reveal/<name>/<key>`; the photographer works in `valthr.com/admin/reveal`.
 
-REVEAL runs inside the existing Express server. It claims only `/reveal`, `/reveal-static`, `/reveal-storage` and `/admin/reveal`. The public site, the portfolio and the old `/admin` uploader are unchanged.
+REVEAL runs inside the existing Express server. It claims only `/reveal`, `/myndir/static`, `/myndir/store` and `/admin/reveal`. The public site, the portfolio and the old `/admin` uploader are unchanged.
 
 ## Run locally
 
@@ -12,7 +12,7 @@ ADMIN_USER=admin ADMIN_PASS=secret npm start
 npm run reveal:seed        # optional: six demo collections (demo-sport … demo-business) plus two test collections
 ```
 
-Open `http://localhost:8080/admin/reveal`. The seed script prints client links. With `NODE_ENV` not set to `production`, `http://localhost:8080/reveal/dev` shows the six demos side by side, each with a phone-sized live preview.
+Open `http://localhost:8080/admin/reveal`. The seed script prints client links. With `NODE_ENV` not set to `production`, `http://localhost:8080/myndir/dev` shows the six demos side by side, each with a phone-sized live preview.
 
 **Demo photographs.** The seed reads `assets/reveal-demo/<type>/*.jpg` (`sport`, `family`, `portrait`, `event`, `love`, `business`) when the folder exists. Until then every demo uses a different slice of the sports portfolio, so the family, love and business demos show football and basketball. Add real photographs (with the subjects' consent) before showing the demos to anyone.
 
@@ -24,7 +24,9 @@ Open `http://localhost:8080/admin/reveal`. The seed script prints client links. 
 | `REVEAL_SECRET` | yes in production | 32+ random bytes. Signs sessions, links and URLs, and encrypts the readable PIN copies. If unset, one is generated into `REVEAL_DATA_DIR/secret.key`. Changing it signs everyone out, breaks printed share links and makes stored PINs unreadable in admin (they still work). |
 | `REVEAL_NOTIFY_EMAIL` | no | Where proofing selections are emailed. Defaults to the contact email. |
 | `REVEAL_DATA_DIR` | yes in production | Where the SQLite database (and local files) live. Point it at a Railway volume, e.g. `/data`. |
-| `PUBLIC_URL` | no | Defaults to `https://valthr.com`. Used in emails, QR codes and links. |
+| `PUBLIC_URL` | no | Defaults to `https://valthr.com`. The address clients see; used in emails, QR codes and links. |
+| `REVEAL_ORIGIN_URL` | no | The photo server's own address (e.g. `https://myndir.valthr.com`). ZIP downloads and admin links go here directly, because valthr.com forwards at most 120 seconds. Defaults to `PUBLIC_URL`. |
+| `REVEAL_BASE` | no | Path clients see, default `myndir` (valthr.com/myndir). Old `/reveal/…` links redirect. |
 | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` | recommended | Cloudflare R2. Setting `R2_BUCKET` switches storage to R2. `R2_JURISDICTION` defaults to `eu` (EU endpoint); set `default` only for a non-EU bucket. `R2_ENDPOINT` overrides the endpoint for any S3-compatible store. |
 | `ANTHROPIC_API_KEY` | optional | Turns on AI category suggestions. `REVEAL_AI_MODEL` (default `claude-opus-5-5`; `claude-haiku-5-5` is far cheaper), `REVEAL_AI_TEMPLATES` (default `sport,event`), `REVEAL_AI=off` to stop. Family, portrait and love collections are never sent. |
 | `RESEND_API_KEY` | for email | Without it, emails are logged on the server instead of sent. |
@@ -96,7 +98,7 @@ Controls:
 - **Reduced motion:** visitors who prefer it get no intro unless they ask for a replay, and then every shot becomes a plain fade.
 - **Length:** 6–12 s, set per collection.
 
-**Music** is optional and licensed by the photographer. Upload it in Design (MP3, M4A or AAC, up to 15 MB). The client chooses *with sound* or *without sound* before the intro starts. The audio file is requested only after they choose sound, through `/reveal/api/<slug>/music`, which needs a session and redirects to a 15-minute signed URL. VALTHR bundles no music.
+**Music** is optional and licensed by the photographer. Upload it in Design (MP3, M4A or AAC, up to 15 MB). The client chooses *with sound* or *without sound* before the intro starts. The audio file is requested only after they choose sound, through `/myndir/api/<slug>/music`, which needs a session and redirects to a 15-minute signed URL. VALTHR bundles no music.
 
 ## Social Studio
 
@@ -122,7 +124,7 @@ Permissions → Social Studio lists the templates for the collection's type, wit
 
 **Language.** Client-facing text is Icelandic by default (`public/reveal/i18n.js`, shared by browser and server). Each collection has a language under Details; visitors can switch with the IS/EN button, remembered in the `rv_lang` cookie. The gate page, emails, codes and printed card follow the collection language. Icelandic dates are formatted by hand because not every browser ships `is-IS` locale data. Admin stays in English.
 
-**Guest link.** Permissions → Guest link gives a collection a second link (`/reveal/<slug>/<guest token>`) with an optional guest PIN. Guests:
+**Guest link.** Permissions → Guest link gives a collection a second link (`/myndir/<slug>/<guest token>`) with an optional guest PIN. Guests:
 - never see photographs marked *Hidden* in Photos (bulk "Hide from guests"); hidden IDs are left out of the page entirely and their URLs return 404
 - don't see the personal message
 - get at most the client's rights, intersected with the guest permissions (no originals or ZIP by default)
@@ -147,7 +149,7 @@ When "allow extras" is off, the server refuses selections over the limit. A lock
 - PIN and email gates show only a 24 px pre-blurred placeholder of the cover (inline data URI), never a URL to a real preview. Family collections show none.
 - Music can only be set through the upload route, so a crafted PATCH cannot point it at another file.
 - Rate limits on sign-in, PIN, email codes, downloads, ZIPs and crops. In memory, so per instance.
-- `X-Robots-Tag: noindex` on every REVEAL response. `robots.txt` deliberately does not block `/reveal/`: a blocked page can still be indexed from links because crawlers never see the noindex.
+- `X-Robots-Tag: noindex` on every REVEAL response. `robots.txt` deliberately does not block `/myndir/`: a blocked page can still be indexed from links because crawlers never see the noindex.
 - Analytics use an anonymous random cookie. No IP addresses or user agents are stored.
 
 ## Limits and known gaps
@@ -207,7 +209,7 @@ Two kinds of collection, chosen per collection under **Permissions → For sale*
 
 Pricing: `price` per photo; optional `allPrice`. A request whose per-photo total reaches `allPrice`, or that includes every photo, becomes "all photos at allPrice".
 
-When the money arrives, open **Orders** in the collection header and press **Mark paid**. The buyer's page `/reveal/order/<token>` then shows the clean photos with full-quality and web-size downloads and a ZIP. The same visitor also sees a "Mínar myndir" button in the collection. Send the link with **Copy buyer link** (SMS, Messenger), or **Email link** when Resend is set up. With Resend set up, marking paid emails the buyer automatically, a new request emails the photographer (`REVEAL_NOTIFY_EMAIL` or the contact address), and the buyer gets a receipt with the payment details. **Undo paid** takes access away again. Orders are deleted with their collection.
+When the money arrives, open **Orders** in the collection header and press **Mark paid**. The buyer's page `/myndir/order/<token>` then shows the clean photos with full-quality and web-size downloads and a ZIP. The same visitor also sees a "Mínar myndir" button in the collection. Send the link with **Copy buyer link** (SMS, Messenger), or **Email link** when Resend is set up. With Resend set up, marking paid emails the buyer automatically, a new request emails the photographer (`REVEAL_NOTIFY_EMAIL` or the contact address), and the buyer gets a receipt with the payment details. **Undo paid** takes access away again. Orders are deleted with their collection.
 
 The order token is the only key to the buyer page, like a collection link. The page works only while the collection exists. Cancelled or unpaid orders never serve clean files. Requests are rate-limited to 10 per hour per address. Turning sale on queues a watermark job for the collection. Watermarks carry a version (`WM_VERSION` in `lib/reveal/watermark.js`), and raising it makes the server redraw every watermarked collection at startup.
 

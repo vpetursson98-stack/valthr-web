@@ -7,6 +7,7 @@
 
   // Self-hosted (public/reveal/fonts). `css` is what canvas and CSS use.
   const FONTS = {
+    bigshoulders: { name: 'Big Shoulders (valthr.com)', css: "'Big Shoulders','Arial Narrow',sans-serif", upper: true, weight: 700, lh: 0.95, track: -0.02 },
     bebas: { name: 'Bebas Neue', css: "'Bebas Neue','Arial Narrow',sans-serif", upper: true, weight: 400, lh: 0.9, track: 0.015 },
     archivo: { name: 'Archivo', css: "'Archivo','Arial Narrow',sans-serif", upper: true, weight: 800, stretch: '75%', lh: 0.92, track: -0.01 },
     playfair: { name: 'Playfair Display', css: "'Playfair Display',Georgia,serif", upper: false, weight: 500, lh: 1.0, track: -0.01 },

@@ -226,7 +226,7 @@
     };
 
     // ----------------------------------------------------------- scenes
-    const LOGO = '/reveal-static/logo-mark.png';
+    const LOGO = `${document.documentElement.dataset.base || '/myndir'}/static/logo-mark.png`;
     async function sceneLogo(d) {
       const wrap = el('div', 'rc__logo');
       const logo = el('img', 'rc__logoimg', { src: LOGO, alt: 'VALTHR' });

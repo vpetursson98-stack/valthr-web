@@ -1,17 +1,20 @@
 /* VALTHR REVEAL — client experience
-   Same type system as valthr.com: Bebas Neue for display, Inter for text. */
+   Part of valthr.com: same palette (sand and olive), Big Shoulders for display,
+   Inter for text. The valthr.com block at the end of this file holds the
+   site's header, footer, buttons and tabs. */
 
 
 
 :root{
-  --bg:#0a0a0a;--bg-2:#121212;--ink:#f5f5f5;--muted:#8a8a8a;--line:#262626;--scrim:rgba(10,10,10,.72);
+  --bg:#ede6d6;--bg-2:#e2d8c3;--ink:#2b2d1b;--muted:#5e604a;--line:#cfc6b1;--scrim:rgba(237,230,214,.9);
+  --heading:#45482c;--btn-bg:#45482c;--btn-text:#ede6d6;--rule:#86856d;--scrim-photo:29,31,18;
   --accent-a:#f5f5f5;--accent-b:#8a8a8a;
-  --display:'Bebas Neue','Arial Narrow',sans-serif;--text:'Inter',-apple-system,'Segoe UI',sans-serif;--ui:var(--display);--accent:#f5f5f5;
+  --display:'Big Shoulders','Arial Narrow',sans-serif;--text:'Inter',-apple-system,'Segoe UI',sans-serif;--ui:var(--text);--accent:#45482c;
   --pad:clamp(20px,4vw,56px);--gap:clamp(6px,.8vw,12px);
   --ease:cubic-bezier(.2,.7,.1,1);--ease-io:cubic-bezier(.7,0,.2,1);
   --safe-b:env(safe-area-inset-bottom,0px);
 }
-[data-theme="light"]{--bg:#f4f3f0;--bg-2:#ebe9e4;--ink:#0a0a0a;--muted:#6b6b6b;--line:#d6d3cc;--scrim:rgba(244,243,240,.86)}
+[data-theme="dark"]{--bg:#0a0a0a;--bg-2:#121212;--ink:#f5f5f5;--muted:#8a8a8a;--line:#262626;--scrim:rgba(10,10,10,.72);--heading:var(--ink);--btn-bg:var(--ink);--btn-text:var(--bg);--rule:var(--line);--scrim-photo:10,10,10}
 *{box-sizing:border-box;margin:0;padding:0}
 html{-webkit-text-size-adjust:100%;background:var(--bg)}
 body.rv{background:var(--bg);color:var(--ink);font-family:var(--text);-webkit-font-smoothing:antialiased;min-height:100svh;overflow-x:hidden}
@@ -469,3 +472,80 @@ body.has-proof .rv-selbar{bottom:96px}
 .rv-order__grid img{width:100%;height:auto;aspect-ratio:3/2;object-fit:cover;background:var(--bg-2)}
 .rv-order__acts{display:flex;gap:6px;flex-wrap:wrap}
 .rv-order .rv-btn--sm{min-height:36px;padding:0 14px;font-size:14px}
+
+
+/* ==========================================================================
+   valthr.com — the website's header, footer, buttons, tabs and type.
+   Kept last so it wins over the per-type rules above.
+   ========================================================================== */
+::selection{background:var(--ink);color:var(--bg)}
+body.rv{--ui:var(--text)}
+body.rv .rv-display{color:var(--heading,var(--ink))}
+body.rv :is(.rv-hero,.rv-cinema,.rv-lb) .rv-display{color:inherit}
+body.rv .rv-eyebrow,body.rv .rv-meta,body.rv .rv-label{font-size:12px;font-weight:400;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+
+/* Buttons: thin outline, small uppercase Inter; the solid one is olive. */
+body.rv .rv-btn{font-family:var(--text);font-size:12px;font-weight:400;letter-spacing:.14em;text-transform:uppercase;min-height:44px;padding:0 24px;border:1px solid var(--ink);color:var(--ink);background:transparent}
+body.rv .rv-btn:hover{background:var(--ink);color:var(--bg)}
+body.rv .rv-btn--solid{background:var(--btn-bg);border-color:var(--btn-bg);color:var(--btn-text)}
+body.rv .rv-btn--solid:hover{background:transparent;border-color:var(--ink);color:var(--ink)}
+body.rv .rv-btn--ghost{border-color:transparent}
+body.rv .rv-hero .rv-btn{border-color:currentColor;color:inherit}
+
+/* Header bar: like the site's navigation — logo, then small uppercase links. */
+body.rv .rv-bar{border-bottom:0;background:var(--scrim)}
+body.rv .rv-bar__row{min-height:72px;padding:8px max(12px,calc(var(--pad) - 8px)) 8px var(--pad)}
+body.rv .rv-bar__brand{gap:20px}
+body.rv .rv-bar__logo{display:block;flex:none}
+body.rv .rv-bar__logo img,body.rv .rv-bar__brand img{height:30px;width:auto;filter:none}
+[data-theme="dark"] body.rv .rv-bar__logo img{filter:invert(1)}
+body.rv .rv-bar__title{font-family:var(--text);font-size:12px;font-weight:500;letter-spacing:.18em;text-transform:uppercase;text-decoration:none;color:var(--ink)}
+@media (max-width:640px){body.rv .rv-bar__title{display:none}body.rv .rv-bar__logo img{height:26px}}
+
+/* Mode switch and category filters: the site's underlined text tabs. */
+body.rv .rv-modes{border:0;gap:18px;margin-right:12px}
+body.rv .rv-modes button,body.rv .rv-modes button[aria-pressed="true"]{font-family:var(--text);font-size:12px;font-weight:400;letter-spacing:.14em;text-transform:uppercase;min-height:44px;padding:0 1px;background:none;border-bottom:1px solid transparent;color:var(--muted)}
+body.rv .rv-modes button[aria-pressed="true"]{color:var(--ink);border-bottom-color:var(--ink)}
+body.rv .rv-modes button:hover{color:var(--ink)}
+body.rv .rv-filters{gap:22px;padding-bottom:6px;align-items:center}
+body.rv .rv-chip{border:0;border-bottom:1px solid transparent;padding:0 1px;min-height:40px;font-size:12px;letter-spacing:.14em;color:var(--muted);border-radius:0}
+body.rv .rv-chip[aria-pressed="true"]{border-bottom-color:var(--ink);color:var(--ink)}
+body.rv .rv-chip:hover{color:var(--ink)}
+body.rv .rv-chip small{font-size:10px;opacity:.7}
+body.rv :is(.rv-search,.rv-select){border:0;border-bottom:1px solid var(--rule);background:transparent;letter-spacing:.14em}
+
+/* Photo hero: the site's dark olive scrim, light text. */
+body.rv .rv-hero{background:rgb(var(--scrim-photo))}
+body.rv .rv-hero::after{background:linear-gradient(to top,rgba(var(--scrim-photo),.85) 0%,rgba(var(--scrim-photo),.25) 45%,rgba(var(--scrim-photo),0) 72%)}
+body.rv .rv-hero__label{font-family:var(--text);font-size:12px;font-weight:500;letter-spacing:.18em;text-transform:uppercase}
+
+/* Sheets, bottom bars: display font for the headline numbers. */
+body.rv .rv-sheet__title{font-family:var(--display);font-weight:var(--display-weight,700);text-transform:uppercase;font-size:28px;letter-spacing:-.01em;line-height:1;color:var(--heading,var(--ink))}
+body.rv :is(.rv-proof__n,.rv-selbar__n){font-family:var(--display);font-weight:var(--display-weight,700);font-size:22px;letter-spacing:0;text-transform:uppercase}
+body.rv .rv-pay__ref b{font-family:var(--display);font-weight:700;letter-spacing:.02em}
+body.rv .rv-input{border-bottom-color:var(--rule)}
+
+/* Site header on gate, portal, order and message pages. */
+body.rv-page{display:flex;flex-direction:column;min-height:100svh}
+body.rv-page .rv-gate{flex:1;min-height:0;align-items:start;padding-top:clamp(40px,8vw,96px);padding-bottom:clamp(60px,10vw,120px)}
+.rv-site{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:24px var(--pad);position:relative;z-index:2}
+.rv-site__logo{display:block;flex:none}
+.rv-site__logo img{height:34px;width:auto}
+[data-theme="dark"] .rv-site__logo img{filter:invert(1)}
+.rv-site__nav{display:flex;gap:32px;font-size:12px;letter-spacing:.18em;text-transform:uppercase}
+.rv-site__nav a,.rv-site__back{text-decoration:none;transition:opacity .2s}
+.rv-site__nav a:hover{opacity:.6}
+.rv-site__back{display:block;padding:0 var(--pad);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.rv-site__back:hover{color:var(--ink)}
+@media (max-width:640px){.rv-site__nav{display:none}.rv-site__logo img{height:30px}}
+
+/* Footer: the site's footer line. */
+.rv-sitefoot{border-top:1px solid var(--rule);padding:32px var(--pad) calc(32px + var(--safe-b));display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px 24px;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.rv-sitefoot p{margin:0}
+.rv-sitefoot div{display:flex;flex-wrap:wrap;gap:12px 24px}
+.rv-sitefoot a{text-decoration:none;border:0;transition:color .2s}
+.rv-sitefoot a:hover{color:var(--ink)}
+body.rv .rv-foot{border-top:0;padding:clamp(48px,8vw,96px) 0 0;gap:24px;display:grid}
+body.rv .rv-foot > .rv-meta{padding:0 var(--pad)}
+body.has-proof .rv-foot .rv-sitefoot{padding-bottom:120px}
+body.has-proof .rv-foot{padding-bottom:0}

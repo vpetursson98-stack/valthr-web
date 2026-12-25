@@ -7,7 +7,8 @@
   const app = document.getElementById('rv-app');
   const root = document.documentElement;
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const API = `/reveal/api/${encodeURIComponent(B.slug)}`;
+  const BASE = document.documentElement.dataset.base || '/myndir';
+  const API = `${BASE}/api/${encodeURIComponent(B.slug)}`;
   const byId = new Map(B.photos.map((p, i) => [p.id, Object.assign(p, { i })]));
   const SIZES = { thumb: 480, md: 1080, lg: 1800, xl: 2560 };
   const I18N = window.RevealI18n;
@@ -279,8 +280,9 @@ const wantIntro = B.intro && B.photos.length > 0 && (params.has('replay') || (!r
 
     return h('nav', { class: 'rv-bar', 'aria-label': 'Collection' },
       h('div', { class: 'rv-bar__row' },
-        h('a', { class: 'rv-bar__brand', href: '#rv-main', onclick: (e) => { e.preventDefault(); scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' }); } },
-          h('img', { src: '/reveal-static/logo-mark.png', alt: 'VALTHR' }), h('span', { class: 'rv-bar__title' }, B.title)),
+        h('div', { class: 'rv-bar__brand' },
+          h('a', { class: 'rv-bar__logo', href: '/', 'aria-label': `VALTHR · ${t('site.home')}` }, h('img', { src: `${BASE}/static/logo-grunge-dark.png`, alt: 'VALTHR' })),
+          h('a', { class: 'rv-bar__title', href: '#rv-main', onclick: (e) => { e.preventDefault(); scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' }); } }, B.title)),
         modes, actions),
       filtersEl);
   }
@@ -685,14 +687,14 @@ const wantIntro = B.intro && B.photos.length > 0 && (params.has('replay') || (!r
     if (!items.length) return toast(t('downloadsOff'));
     sheet(ids ? t('downloadSelection') : t('downloadAll'), items);
   }
-  function submitZip(ids, f) {
-    const form = h('form', { method: 'post', action: `${API}/zip`, style: { display: 'none' } },
-      h('input', { type: 'hidden', name: 'ids', value: ids ? ids.join(',') : '' }),
-      h('input', { type: 'hidden', name: 'f', value: f }));
-    document.body.append(form);
-    form.submit();
-    form.remove();
+  // The server hands back a short-lived link; the ZIP then comes straight
+  // from the photo server rather than through valthr.com.
+  async function submitZip(ids, f) {
     toast(t('zipPreparing'));
+    const r = await post('/zip', { ids: ids || [], f }).catch(() => null);
+    const d = r && r.ok ? await r.json().catch(() => null) : null;
+    if (!d || !d.url) return toast(r && r.status === 429 ? t('tooMany') : t('studio.failed'));
+    location.href = d.url;
   }
 
   async function share(p) {
@@ -977,15 +979,16 @@ const wantIntro = B.intro && B.photos.length > 0 && (params.has('replay') || (!r
 
   // ----------------------------------------------------------------- footer
   function footer() {
+    // Same footer as valthr.com, with the collection's size above it.
     return h('footer', { class: 'rv-foot' },
-      h('p', { class: 'rv-display rv-foot__big' }, ...(L === 'is' ? ['Ljósmyndir', h('br'), 'VALTHR'] : ['Photography', h('br'), 'by VALTHR'])),
-      h('div', { class: 'rv-foot__row' },
-        h('div', { class: 'rv-meta' }, t('photos', B.stats.count), B.permissions.download ? ` · ${fmtBytes(B.stats.bytes)}` : ''),
-        h('div', { class: 'rv-meta' },
-          h('a', { href: `mailto:${B.contact.email}` }, B.contact.email), '  ·  ',
-          h('a', { href: `tel:${B.contact.phone.replace(/\D/g, '')}` }, B.contact.phone), '  ·  ',
-          h('a', { href: '/', target: '_blank', rel: 'noopener' }, B.contact.web)),
-        h('div', { class: 'rv-meta' }, h('a', { href: '/personuvernd' }, t('privacy')))));
+      h('div', { class: 'rv-meta' }, t('photos', B.stats.count), B.permissions.download ? ` · ${fmtBytes(B.stats.bytes)}` : ''),
+      h('div', { class: 'rv-sitefoot' },
+        h('p', null, 'Valþór Pétursson', h('span', null, `, ${t('site.photography')} © ${new Date().getFullYear()}`)),
+        h('div', null,
+          h('a', { href: 'https://instagram.com/valthr.photo', target: '_blank', rel: 'noopener noreferrer' }, 'Instagram'),
+          h('a', { href: `mailto:${B.contact.email}` }, t('site.email')),
+          h('a', { href: '/personuvernd.html' }, t('site.privacy')),
+          h('a', { href: '/skilmalar.html' }, t('site.terms')))));
   }
 
   // expose a small API for studio.js
