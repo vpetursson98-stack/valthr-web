@@ -76,6 +76,8 @@ Six types live in `lib/reveal/templates.js`: **sport, family, portrait, event, l
 
 Design in admin overrides any identity value per collection. The server resolves the result (`identityFor`) and writes it into the page as CSS variables on `<html>`, so the gallery, gate and intro read one source. Collections made before the types existed are migrated at start-up (gameday→sport, signature→portrait, classic→event, property→business).
 
+**Team colours from logos** (`lib/reveal/logocolors.js`). Uploading a home logo in a sport collection reads the logo's colours (transparent pixels and a solid background colour along the border are ignored) and sets the home team colour plus the theme: a dark background in the team colour, light text and an accent with at least 3:1 contrast. Bright team colours (yellow, orange) get a near-black background with the colour as accent; black-and-white crests get a black theme. An away logo sets only the away team colour. Every upload overwrites the colours; change them afterwards in Design.
+
 **Typefaces** are self-hosted (`public/reveal/fonts/`, OFL licensed) so client browsers never contact Google. Approved set: Bebas Neue, Archivo (condensed), Playfair Display, Cormorant Garamond, Fraunces, Inter.
 
 **Family** collections can never be public (enforced on the server), the gate shows no backdrop image, and single-photo sharing is off by default.

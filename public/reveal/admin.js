@@ -602,9 +602,10 @@
       const f = e.target.files[0]; if (!f) return;
       const fd = new FormData(); fd.append('file', f);
       try {
-        C = await api(`/collections/${C.id}/logo/${side}`, { method: 'POST', body: fd });
-        preview.src = `${BASE}/api/collections/${C.id}/logo/${side}?t=${Date.now()}`; preview.style.display = 'block';
-        toast('Logo saved');
+        const res = await api(`/collections/${C.id}/logo/${side}`, { method: 'POST', body: fd });
+        const picked = res.logoColours; delete res.logoColours; C = res;
+        toast(picked ? 'Logo saved · theme colours taken from the logo' : 'Logo saved · team colour taken from the logo');
+        route();
       } catch (err) { toast(err.message, true); }
     } });
     return h('div', { class: 'rva-field rva-field--2', style: { gridColumn: 'span 2' } }, h('label', null, 'Logo'),
